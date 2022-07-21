@@ -24,10 +24,9 @@ function espb_ship_order() {
   $site_url=site_url();
   $logo_url=espb_site_logo(); if(empty($logo_url)) $logo_url=get_site_icon_url();
   global $parceltype; 
-  $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt='';
-  $val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product='';
+  $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt=$val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product=$rtn_cache='';
   $val_status='NOT VALIDATED_';
-  $submit_type=$adj_ins_value=$return=0;
+  $submit_type=$adj_ins_value=$rtn=$prv_rtn=0;
   if(!isset($_POST['submit_type']) && !empty(get_post_meta($order_id,'_last_shipped',true))) $wait=espb_fetch_delivery_status(0,$order_id);
   
   $order=espb_order_data($order_id);
@@ -107,12 +106,14 @@ function espb_ship_order() {
     $weight=number_format($weight,0,'.','');
 
     // Get User Option Defaults
+  if(isset($_POST['return'])) {$rtn=sanitize_text_field($_POST['return']); if($rtn>0) $rtn_cache='_rtn';}
   $env=get_option("pb_default_env_$user_id"); if(empty($env)) $env='sandbox';
   $pending=get_option("pb_default_pending_$user_id");
   $carrier=get_option("pb_default_carrier_$user_id");
-  $serviceid=get_option("pb_default_{$carrier}_serviceid_$user_id");
-  $parceltype=get_option("pb_default_{$carrier}_parceltype_$user_id"); if(empty($parceltype) && $carrier!='USPS') $parceltype='PKG';
-  $facility=get_option("pb_default_{$carrier}_facility_$user_id"); if(empty($facility)) $facility=0;
+  $parceltype=get_option("pb_default_{$carrier}_parceltype{$rtn_cache}_$user_id"); if(empty($parceltype) && $carrier!='USPS') $parceltype='PKG';
+  $serviceid=get_option("pb_default_{$carrier}_{$parceltype}_{$method}_serviceid{$rtn_cache}_$user_id");
+  $facility=get_option("pb_default_{$carrier}_facility{$rtn_cache}_$user_id"); if(empty($facility)) $facility=0;
+  $services=get_option("pb_default_{$carrier}_{$parceltype}_{$method}_services{$rtn_cache}_$user_id");
 
   if(isset($_POST['submit_type']) && check_admin_referer('purchase_label','pb_purchase_label')) {
     $submit_type=intval($_POST['submit_type']);
@@ -121,15 +122,14 @@ function espb_ship_order() {
     $tracking_number=sanitize_text_field($_POST['tracking_number']);
     $env=sanitize_text_field($_POST['envir']);
     $carrier=sanitize_text_field($_POST['carrier']);
-    $prev_carrier=sanitize_text_field($_POST['prev_carrier']);
+    $prv_rtn=sanitize_text_field($_POST['prev_rtn']);
+    $prv_carrier=sanitize_text_field($_POST['prev_carrier']);
 
-    if($carrier==$prev_carrier) {
+    if($carrier==$prv_carrier && $rtn==$prv_rtn) {
       if(isset($_POST['facility'])) $facility=sanitize_text_field($_POST['facility']); else $facility=0;
       $serviceid=sanitize_text_field($_POST['serviceid']);
       $parceltype=sanitize_text_field($_POST['parceltype']);
       $services=sanitize_text_field($_POST['services']);
-    } else {
-      $services=get_option("pb_default_{$carrier}_services_$user_id");
     }
     $use_val_address=intval($_POST['use_val_address']);
 
@@ -139,7 +139,6 @@ function espb_ship_order() {
     $state=sanitize_text_field($_POST['state']);
     $zip=sanitize_text_field($_POST['zip']);
     $country=strtoupper(sanitize_text_field($_POST['country']));
-    if(isset($_POST['return'])) $return=sanitize_text_field($_POST['return']);
     if(isset($_POST['pending'])) $pending=sanitize_text_field($_POST['pending']); else $pending=0;
     $ins_value=sanitize_text_field($_POST['ins_value']);
 
@@ -160,10 +159,10 @@ function espb_ship_order() {
     update_option("pb_default_pending_$user_id",$pending);
     update_option("pb_default_env_$user_id",$env);
     update_option("pb_default_carrier_$user_id",$carrier);
-    update_option("pb_default_{$carrier}_serviceid_$user_id",$serviceid);
-    update_option("pb_default_{$carrier}_parceltype_$user_id",$parceltype);
-    update_option("pb_default_{$carrier}_facility_$user_id",$facility);
-    update_option("pb_default_{$carrier}_services_$user_id",$services);
+    update_option("pb_default_{$carrier}_parceltype{$rtn_cache}_$user_id",$parceltype);
+    update_option("pb_default_{$carrier}_{$parceltype}_{$method}_serviceid{$rtn_cache}_$user_id",$serviceid);
+    update_option("pb_default_{$carrier}_facility{$rtn_cache}_$user_id",$facility);
+    update_option("pb_default_{$carrier}_{$parceltype}_{$method}_services{$rtn_cache}_$user_id",$services);
 
   } else { // User Option Defaults
     $color_scheme=get_option("pb_default_color_scheme_$user_id");
@@ -188,7 +187,7 @@ function espb_ship_order() {
   if(empty($address1)||empty($city)||empty($state)||empty($zip)||empty($country)) $flag='Provide a shipping address.';
 
   // Validate Services
-  if($submit_type<=1 && !isset($_POST['submit_type']) && $carrier=='USPS' && ($serviceid=='FCM'||$serviceid=='PM') && empty($return) && stripos($services,'DelCon')===false) $services.='DelCon,';
+  if($submit_type<=1 && !isset($_POST['submit_type']) && $carrier=='USPS' && ($serviceid=='FCM'||$serviceid=='PM') && empty($rtn) && stripos($services,'DelCon')===false) $services.='DelCon,';
 
   // Create API Objects
   if(empty($flag)) {
@@ -220,7 +219,7 @@ function espb_ship_order() {
     $facility_induction_zip=get_option('pb_client_facility_induction_zip')[$facility];
     if(isset($_POST['user_induction_zip'])) $user_induction_zip=sanitize_text_field($_POST['user_induction_zip']); else $user_induction_zip='';
     if(!empty($user_induction_zip)) $induction_zip=$user_induction_zip;
-    elseif(!empty($facility_induction_zip) && empty($return)) $induction_zip=$facility_induction_zip;
+    elseif(!empty($facility_induction_zip) && empty($rtn)) $induction_zip=$facility_induction_zip;
     if(!empty($induction_zip)) if(substr("$facility_zip",0,5)==$induction_zip) $induction_zip='';
 
     if($carrier=='NEWGISTICS') { // Assign Facility
@@ -236,14 +235,14 @@ function espb_ship_order() {
       $rates=espb_create_obj_rates($carrier,'',$parceltype,$services,$adj_ins_value,$induction_zip);
     }
     else {
-      if(empty($return)) array_push($shipmentOptions,array('name'=>'ADD_TO_MANIFEST','value'=>"True"));
+      if(empty($rtn)) array_push($shipmentOptions,array('name'=>'ADD_TO_MANIFEST','value'=>"True"));
       $rates=espb_create_obj_rates($carrier,'','',$services,$adj_ins_value,$induction_zip);
     }
 
     if($submit_type==1) array_push($shipmentOptions,array('name'=>"MINIMAL_ADDRESS_VALIDATION",'value'=>"True")); // Allow bypass address issues on purchase
 
     $shipment=new stdClass();
-    if(!empty($return)) {
+    if(!empty($rtn)) {
       $shipment->shipmentType='RETURN';
       $shipment->fromAddress=$toAddress;
       $shipment->toAddress=$fromAddress;
@@ -263,7 +262,7 @@ function espb_ship_order() {
     */
     
     if($submit_type>=1 && (empty($shipped) || (!empty($shipped) && $override>0))) {
-      if($use_val_address==1 && empty($return) && !empty($_POST['addressLines_1'])) {
+      if($use_val_address==1 && empty($rtn) && !empty($_POST['addressLines_1'])) {
         $toAddress->addressLines=array(sanitize_text_field($_POST['addressLines_1']),sanitize_text_field($_POST['addressLines_2']));
         $toAddress->cityTown=sanitize_text_field($_POST['cityTown']);
         $toAddress->stateProvince=sanitize_text_field($_POST['stateProvince']);
@@ -283,12 +282,12 @@ function espb_ship_order() {
         $documents=[array('type'=>'SHIPPING_LABEL','contentType'=>'URL','size'=>'DOC_4X6','fileFormat'=>'PDF','printDialogOption'=>'EMBED_PRINT_DIALOG')];
         $shipment->documents=$documents;
 
-        $cache_key="$carrier-$serviceid-$sopt-$parceltype-$adj_ins_value-$length-x-$width-x-$height-$weight-$services-$ins_value-$induction_zip-$city-$state-$zip-$return";
+        $cache_key="$carrier-$serviceid-$sopt-$parceltype-$adj_ins_value-$length-x-$width-x-$height-$weight-$services-$ins_value-$induction_zip-$city-$state-$zip-$rtn";
         $label=espb_ship($order_id,$cache_key,$shipment,$client_facility_id,$env,$carrier,$services,$pending);
       }
     }
     if(empty($label)) { // Preview
-      $cache_key="$carrier-$serviceid-$sopt-$length-x-$width-x-$height-$weight-$services-$ins_value-$induction_zip-$city-$state-$zip-$return";
+      $cache_key="$carrier-$serviceid-$sopt-$length-x-$width-x-$height-$weight-$services-$ins_value-$induction_zip-$city-$state-$zip-$rtn";
       $rate_options=espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier);
     }
 
@@ -323,7 +322,7 @@ function espb_ship_order() {
 
         <?php if($submit_type<3 && stripos($label,'error code')==false) { // Packing Slip ?>
         <div class='module slip'>
-          <?php if($submit_type==1 && empty($return)) { ?><script type='text/javascript'>window.print();</script><?php } ?>
+          <?php if($submit_type==1 && empty($rtn)) { ?><script type='text/javascript'>window.print();</script><?php } ?>
           <input type='button' value='Print Packing Slip' style='margin-left:2em' class='noprint' onclick="window.print();">
             <div>
               <?php if(!empty($logo_url)) echo "<img class='logo' style='float:right' src='$logo_url'>";?>
@@ -371,6 +370,7 @@ function espb_ship_order() {
               <option value='' disabled selected>Carrier
               <?php echo espb_list_carrier($carrier);?>
             </select>
+            <input type='hidden' name='prev_rtn' value='<?php echo $rtn;?>'>
             <input type='hidden' name='prev_carrier' value='<?php echo $carrier;?>'>
           <?php if(isset($rate_options)) echo $rate_options; ?>
           </div>
@@ -379,7 +379,7 @@ function espb_ship_order() {
         <div class='module dest'>
         <?php if(isset($toAddress_err)) echo $toAddress_err; ?>
           <div class='title'>Destination</div>
-          <div style='float:right;<?php if(!isset($label_history) && empty($return)) echo "display:none;"; ?>'><input type='checkbox' name='return' <?php if(!empty($return)) echo 'checked';?>> Return Label</div>
+          <div style='float:right;<?php if(!isset($label_history) && empty($rtn)) echo "display:none;"; ?>'><input type='checkbox' name='return' <?php if(!empty($rtn)) echo 'checked';?> onclick="approve.classList.add('disabled');this.form.submit();"> Return Label</div>
           <input type='text' placeholder='Recipient' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $shipto;?>'>
           <input type='text' placeholder='Company' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $company;?>'><br>
           <div class='address <?php if($use_val_address<1 || empty($val_addressLines_1)) echo 'selected';?>' id='address_original' onclick="select_div(this.id,'address','use_val_address',0)">
@@ -458,7 +458,7 @@ function espb_ship_order() {
               <option value='dark' <?php if($color_scheme=='dark') echo 'selected';?>>Dark
             </select>
             <br>
-            <?php if(stripos($order_type,'order')!==false) {?><input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>');"><?php } ?>
+            <input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>','<?php echo $order_type;?>');">
             <input type='button' value='Queue' onclick="open_pb_queue();">
             <?php if(current_user_can('view_woocommerce_reports')) {?><input type='button' value='Reports' onclick="open_pb_report();"><?php } ?>
             <?php if(current_user_can('manage_options')) {?>

@@ -258,12 +258,10 @@ function espb_admin() {
     <?php }
     
     if($wc_active!==1) { $error=1; ?>
-      <div class='pb_alert' style='border-left:5px solid red'>
-        <span class='dashicons dashicons-warning' style='color:red'></span> WooCommerce install (required): <a href='https://wordpress.org/plugins/woocommerce/' target='_blank'>Download for free</a> or <a href='plugins.php' target='_blank'>Activate</a>.
-      </div>
+      <div class='notice notice-error' style='padding:1em'> WooCommerce install required: <a href='https://wordpress.org/plugins/woocommerce/' target='_blank'>Download for free</a> or <a href='plugins.php' target='_blank'>Activate</a>.</div>
     <?php }
 
-    if(empty($error)) { 
+    if(empty($error)) {
       if(!empty($production_key.$production_secret)) $setup='Production'; else $setup='Sandbox'; ?>
       <div class='pb_alert' style='border-left:5px solid #207cb0'><span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> <?php echo $setup;?> setup complete.<br>
         <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'><b>Begin shipping:</b><br><br>

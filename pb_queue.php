@@ -63,13 +63,12 @@ function espb_queue() {
     $override='&override=1';
     if(current_user_can('edit_shop_orders')) $delete_link=" <a class='dashicons dashicons-dismiss pb_remove' title='Remove from queue' onclick=\"if(confirm('Are you sure you want to remove this order from the queue?')) {getE('action').value=1;getE('order_id').value=[order];pb_remove(this.parentElement.parentElement);getE('pb_reship').submit();pb_load_animation();}\"></a>";
   }
-  if(function_exists('import_order_product')) $import_order='wp_import_order_product_lookup'; else $import_order='wp_wc_order_product_lookup';
-  $order_link="<a class='button' target='_blank' href='!#' style='color:var(--bgd_hl_clr);text-decoration:none' onclick=\"window.open('{$url}post.php?post=[order]&action=edit$override','Order','width=955,height=1005,resizable=yes,scrollbars=yes');return false;\">[order]</a>";
+  if(function_exists('amz_order_product')) $import_order='wp_import_order_product_lookup'; else $import_order='wp_wc_order_product_lookup';
   $ship_link="<a class='button' target='_blank' href='!#' style='color:var(--bgd_hl_clr);font-weight:bold;text-decoration:none' onclick=\"this.style.opacity='.3';window.open('{$url}admin.php?page=pb-ship&order_id=[order]$override','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');return false;\">Ship</a>";
   $report=$del_est=$addt_col='';
 
   if(empty($af_reship_script)) $po=espb_r("
-    SELECT ID
+    SELECT ID, post_type
     ,CASE 
       WHEN DATE_FORMAT(post_date,'%y%m%d')<DATE_FORMAT(NOW(),'%y%m%d') THEN DATEDIFF(now(),post_date)
       WHEN DATE_FORMAT(post_date,'%y%m%d %H')<DATE_FORMAT(NOW(),'%y%m%d 12') THEN .5
@@ -82,7 +81,7 @@ function espb_queue() {
     ,reship
     ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
     FROM (
-        SELECT o.ID
+        SELECT o.ID, post_type
         ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_paid_date' LIMIT 1),o.post_date)post_date
         ,CONCAT(CONCAT(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=IFNULL(op.product_id,ip.product_id)),'('),SUM(IFNULL(op.product_qty,ip.product_qty)),')'))item
         ,o2.reship
@@ -136,7 +135,7 @@ function espb_queue() {
       if($order_id==$o->ID) $highlight='background:lightgreen;';
       elseif($o->reship<1 && $o->cutoff>0) {if($o->cutoff>=2) $highlight.="box-shadow:15px 0px 5px -9px red"; elseif($o->cutoff>=1) $highlight.="box-shadow:12px 0px 5px -9px orange"; else $highlight.="box-shadow:10px 0px 5px -9px #0078ae";}
       $report.="<tr style='line-height:1.5em;$highlight'>";
-      $report.="<td>".str_replace("[order]",$o->ID,$order_link)."</td>";
+      $report.="<td><a class='button' onclick=\"open_wc_order('{$o->ID}','{$o->post_type}')\">{$o->ID}</a></td>";
       $report.="<td nowrap>$order_date</td>";
       $report.="<td style='white-space:nowrap'>{$o->items}</td>";
       $report.="<td>{$o->method}</td>";

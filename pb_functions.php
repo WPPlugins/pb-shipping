@@ -3,17 +3,17 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: Richard Lerma Design & Development
-Version: 3.1.0
+Version: 3.1.2
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 6.5
+WC tested up to: 6.7
 */
 
-global $espb_version; $espb_version='3.1.0';
+global $espb_version; $espb_version='3.1.2';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -624,7 +624,7 @@ function espb_order_data($order_id) {
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_order_total' LIMIT 1)total
     ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_wc_method_id' LIMIT 1)method_id
-    ,(SELECT im.meta_value FROM wp_woocommerce_order_items i JOIN wp_woocommerce_order_itemmeta im ON im.order_item_id=i.order_item_id WHERE i.order_id=o.ID AND i.order_item_type='shipping' AND im.meta_key='cost' LIMIT 1)method_cost
+    ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='ship_cost' LIMIT 1),(SELECT im.meta_value FROM wp_woocommerce_order_items i JOIN wp_woocommerce_order_itemmeta im ON im.order_item_id=i.order_item_id WHERE i.order_id=o.ID AND i.order_item_type='shipping' AND im.meta_key='cost' LIMIT 1))method_cost
     ,TRIM(CONCAT(
        IFNULL((SELECT CONCAT(meta_value,' ') FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_shipping_first_name' LIMIT 1),'')
       ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_shipping_last_name' LIMIT 1),'')))shipto
@@ -1354,7 +1354,10 @@ function espb_inc_js($parceltype='') { ?>
   <script type='text/javascript'>
     function open_pb_queue() {window.open('<?php echo admin_url('admin.php?page=pb-queue&rpt=');?>','Shipping Queue','width=850,height=1005,resizable=yes,scrollbars=yes');}
     function open_pb_report() {window.open('<?php echo admin_url('admin.php?page=pb-reports');?>','Shipping Report','width=850,height=1005,resizable=yes,scrollbars=yes');}
-    function open_wc_order(order_id) {window.open('/wp-admin/post.php?post='+order_id+'&action=edit','Order','width=850,height=1005,resizable=yes,scrollbars=yes');}
+    function open_wc_order(order_id,order_type) {
+      if(order_type.includes('import')) window.open('/wp-admin/options-general.php?page=amz_admin&tab=orders&order_id='+order_id+'','Order','width=850,height=1005,resizable=yes,scrollbars=yes');
+      else window.open('/wp-admin/post.php?post='+order_id+'&action=edit','Order','width=850,height=1005,resizable=yes,scrollbars=yes');
+    }
 
     function pb_load_animation() {
       window.scrollTo(0,0);
@@ -1524,22 +1527,23 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
   $ship_query="
     SELECT o.ID order_id
+    ,o.post_type channel
     ,m.meta_id
     ,DATE_FORMAT(s.meta_value,'%Y-%m-%d')shipped
     ,d.meta_value delivery_est
-    ,IFNULL((SELECT meta_value FROM wp_d59z13rzdw_postmeta WHERE meta_key='_shipping_first_name' AND post_id=o.ID),(SELECT meta_value FROM wp_d59z13rzdw_postmeta WHERE meta_key='_billing_first_name' AND post_id=o.ID))fname
-    ,(SELECT 1 FROM wp_d59z13rzdw_postmeta JOIN wp_d59z13rzdw_options ON option_name=CONCAT('sms_sb_',meta_value) WHERE meta_key='_billing_phone' AND post_id=o.ID)subscribe
-    ,(SELECT meta_value FROM wp_d59z13rzdw_postmeta LEFT JOIN wp_d59z13rzdw_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_phone' AND post_id=o.ID)phone
-    ,(SELECT LOWER(meta_value) FROM wp_d59z13rzdw_postmeta LEFT JOIN wp_d59z13rzdw_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_email' AND post_id=o.ID)email
+    ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE meta_key='_shipping_first_name' AND post_id=o.ID LIMIT 1),(SELECT meta_value FROM wp_postmeta WHERE meta_key='_billing_first_name' AND post_id=o.ID LIMIT 1))fname
+    ,(SELECT 1 FROM wp_postmeta JOIN wp_options ON option_name=CONCAT('sms_sb_',meta_value) WHERE meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)subscribe
+    ,(SELECT meta_value FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)phone
+    ,(SELECT LOWER(meta_value) FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_email' AND post_id=o.ID LIMIT 1)email
     ,m.meta_key label
     ,m.meta_value label_meta
-    FROM wp_d59z13rzdw_posts o
-    JOIN wp_d59z13rzdw_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped' AND s.meta_value>=NOW()-INTERVAL 20 DAY
-    LEFT JOIN wp_d59z13rzdw_postmeta d ON d.post_id=o.ID AND d.meta_key='delivery_est' AND DATE_FORMAT(d.meta_value,'%Y-%m-%d')>DATE_FORMAT(s.meta_value,'%Y-%m-%d')
-    JOIN wp_d59z13rzdw_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value NOT LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%returnToSender%' AND m.meta_value NOT LIKE '%delivered,%'
-    WHERE o.post_type='shop_order'
+    FROM wp_posts o
+    JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped' AND s.meta_value>=NOW()-INTERVAL 20 DAY
+    LEFT JOIN wp_postmeta d ON d.post_id=o.ID AND d.meta_key='delivery_est' AND DATE_FORMAT(d.meta_value,'%Y-%m-%d')>DATE_FORMAT(s.meta_value,'%Y-%m-%d')
+    JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value NOT LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%returnToSender%' AND m.meta_value NOT LIKE '%delivered,%'
+    WHERE o.post_type IN ('import_order','shop_order')
     AND (LENGTH('$target')>1 OR (d.post_id IS NULL OR DATE_FORMAT(d.meta_value,'%Y-%m-%d') BETWEEN DATE_FORMAT(NOW()-INTERVAL 3 DAY,'%Y-%m-%d') AND DATE_FORMAT(NOW()+INTERVAL 5 DAY,'%Y-%m-%d')))
-    AND o.post_status IN ('wc-refunded','wc-completed')
+    AND o.post_status NOT IN ('wc-cancelled','trash')
     $max_id_condition
     $grp_condition
     ORDER BY m.meta_id DESC
@@ -1562,6 +1566,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       $max_id=$s->meta_id;
       $msg=$sms=$phone=$new_status=$status='';
       $fname=ucwords(strtolower($s->fname));
+      $channel=$s->channel;
       $order_id=$s->order_id;
       $email=$s->email;
       $subscribe=$s->subscribe;
@@ -1575,7 +1580,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       if(stripos($status,'delivered')===false) $new_status=espb_track_status($order_id,$carrier,$tracking_num,$test); // Get Status
       if($test>0) {$log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status"; if($new_status!=$status) $log_status.", New Status: $new_status";}
 
-      if($new_status!=$status && $new_status!='InTransit' && ($send_sms>0 || $send_email=='on')) {
+      if($channel=='shop_order' && $new_status!=$status && $new_status!='InTransit' && ($send_sms>0 || $send_email=='on')) {
         if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);} else $delivery_date=$current_date;
         if(!empty($new_status) && $delivery_date==$current_date && stripos('OutForDelivery,DeliveryAttempt,Delivered,Exception,ReadyForPickup',$new_status)!==false) { // Delivery event today
           if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
