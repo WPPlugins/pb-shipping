@@ -61,6 +61,8 @@ function espb_admin() {
 
     $restrict=''; if(isset($_POST['restrict'])) $restrict=espb_usermeta(0,'ID'); update_option('pb_restrict',$restrict,'yes');
     $white_label=''; if(isset($_POST['white_label'])) $white_label=sanitize_text_field($_POST['white_label']); update_option('pb_white_label',$white_label,'no');
+    $white_label_url=sanitize_text_field($_POST['white_label_url']); update_option('pb_white_label_url',$white_label_url,'no');
+    $slip_note=sanitize_text_field($_POST['slip_note']); update_option('pb_slip_note',$slip_note,'no');
     $uninstall=sanitize_text_field($_POST['uninstall']); update_option('pb_uninstall',$uninstall,'no');
     
     $email_updates=''; if(isset($_POST['email_updates'])) $email_updates=sanitize_text_field($_POST['email_updates']); update_option('pb_email_updates',$email_updates,'no');
@@ -140,6 +142,8 @@ function espb_admin() {
   $enabled_carriers=get_option('pb_enabled_carriers'); if(empty($enabled_carriers)) $enabled_carriers=array(1,1,0,0);
   $restrict=get_option('pb_restrict'); if(!empty($restrict)) $restrict='checked';
   $white_label=get_option('pb_white_label'); if(!empty($white_label)) $white_label='checked';
+  $white_label_url=get_option('pb_white_label_url');
+  $slip_note=get_option('pb_slip_note');
   $uninstall=get_option('pb_uninstall');
   
   $email_updates=get_option('pb_email_updates'); if(!empty($email_updates)) $email_updates='checked';
@@ -496,7 +500,17 @@ function espb_admin() {
             
         <tr>
           <td nowrap>White Label</td>
-          <td><input type='checkbox' <?php echo $white_label;?> name='white_label'>&nbsp; If selected, the plugin will use the site name and logo (if present) at the top of the shipping interface.</td>
+          <td>
+            <input type='checkbox' <?php echo $white_label;?> name='white_label'>&nbsp; If selected, the plugin will use the site name and logo (if present) at the top of the shipping interface.<br>
+            Optional logo URL <input type='url' name='white_label_url' class='regular-text' value='<?php echo $white_label_url;?>'>
+          </td>
+        </tr>
+            
+        <tr>
+          <td nowrap>Packing Slip</td>
+          <td>
+            Optional packing slip note <input type='text' name='slip_note' class='regular-text' value='<?php echo $slip_note;?>'> 
+          </td>
         </tr>
         
         <tr>

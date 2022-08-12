@@ -76,7 +76,7 @@ function espb_reports() {
     ");
   
   } else $report_data=espb_r("
-    SELECT o.ID order_id
+    SELECT DISTINCT o.ID order_id
     ,m.meta_id
     ,m.meta_key
     ,m.meta_value label_meta

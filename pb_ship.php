@@ -23,6 +23,8 @@ function espb_ship_order() {
   $white_label=get_option('pb_white_label');
   $site_url=site_url();
   $logo_url=espb_site_logo(); if(empty($logo_url)) $logo_url=get_site_icon_url();
+  $site_url=site_url();
+  $slip_note=get_option('pb_slip_note');
   global $parceltype; 
   $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt=$val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product=$rtn_cache='';
   $val_status='NOT VALIDATED_';
@@ -342,7 +344,9 @@ function espb_ship_order() {
               <?php echo $toAddress->postalCode;?> <?php echo $toAddress->countryCode;?>
             </div>
 
-          <div><?php echo $product_list;?></div><br>
+          <div><?php echo $product_list;?></div>
+          <?php if(!empty($slip_note)) echo "<div style='display:block;margin:1em 0'>$slip_note</div>";?>
+          <br>
           <?php echo espb_reprint_slip($order_id,$tracking_number,$method,$user_id); ?>
         </div><?php 
         } ?>

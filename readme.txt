@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.0
-Stable tag: 3.1.2
+Stable tag: 3.1.3
 
 A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
@@ -29,7 +29,7 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
-= 3.1.2 = * WC tested up to: 6.7.
+= 3.1.3 = * Added packing slip note and optional logo url. Bug fix for duplicate meta. WC tested up to: 6.8.
 = 3.1.1 = * Improved caching of options by association. Use customer selected method for predicative selections.
 = 3.1.0 = * Compatibility with WP 6.0. Various bug fixes for cart rate quotes, queue, and reporting.
 = 3.0.23 = * Compatibility with WC 6.5. Minor improvements to queue and dim logic.

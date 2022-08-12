@@ -3,17 +3,17 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: Richard Lerma Design & Development
-Version: 3.1.2
+Version: 3.1.3
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 6.7
+WC tested up to: 6.8
 */
 
-global $espb_version; $espb_version='3.1.2';
+global $espb_version; $espb_version='3.1.3';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -45,7 +45,9 @@ function espb_uninstall() {
 }
 register_uninstall_hook(__FILE__,'espb_uninstall');
 
-function espb_site_logo() { 
+function espb_site_logo() {
+  $white_label_url=get_option('pb_white_label_url');
+  if(!empty($white_label_url)) return $white_label_url;
   $logo_id=get_theme_mod('custom_logo');
   if($logo_id>0) return wp_get_attachment_image_src($logo_id,'full')[0];
 }
@@ -840,7 +842,8 @@ function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$speci
   if(!isset($dup_err)) {
     if(!isset($totalCarrierCharge) && isset($_POST['charge'])) $totalCarrierCharge=sanitize_text_field($_POST['charge']);
     $ship_date=$current_time;
-    if(date('H',strtotime($current_time))>=16) $ship_date=date('Y-m-d',strtotime($current_time.'+1 days'));
+    if(date('N',strtotime($ship_date))==6) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sat
+    if(date('H',strtotime($current_time))>=16 || date('N',strtotime($ship_date))==7) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sun or >=4PM
     update_post_meta($order_id,'_last_shipped',$ship_date);
     update_post_meta($order_id,'_wc_shipment_tracking_items',$tracking);
     update_post_meta($order_id,'_date_completed',$current_time_epoch);
@@ -981,8 +984,10 @@ function espb_track_status($order_id,$carrier,$tracking_number,$test=0) {
   //$error=espb_is_err($result,'');
   if(empty($error)) {
     $status=$deliveryDate='';
+    if(espb_troubleshoot_mode()>0) $log.="<br>$tracking_number: ";
     if($result) foreach($result as $key=>$value) {
-      if(espb_in_like($key,'status,deliveryDate')) {${$key}=$value; if(espb_troubleshoot_mode()>0) $log.="<br>$tracking_number $key $value";}
+      if(espb_in_like($key,'currentStatus')) {if(espb_troubleshoot_mode()>1) {${$key}=$value; $log.=$key; $log.=print_r($value,true);}}
+      elseif(espb_in_like($key,'status,deliveryDate')) {${$key}=$value; if(espb_troubleshoot_mode()>0) $log.=" $key: $value,";}
     }
     if(!empty($log)) {echo $log; return;}
     if(!empty($status)) {
@@ -1258,7 +1263,7 @@ function espb_inc_css($color_scheme) { ?>
     body{background:var(--bg_clr);color:var(--txt_clr);font-family:sans-serif;padding:0 3em}
     #pb_ship,#pb_report{-webkit-transition:all 1s;transition:all 1s}
     select.multiple option{padding:1em}
-    .logo{max-width:8em;max-height:3em;margin-right:1em;height:auto;width:auto}
+    .logo{max-width:12em;max-height:4em;margin-right:1em;height:auto;width:auto}
     .pb_rpt{width:100%;border-spacing:0;font-size:13px;background:#fff;color:#555}
     .pb_rpt th{text-align:left;padding:1em}
     .pb_rpt td{padding:1em;border-top:1px solid #eee}
@@ -1529,7 +1534,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     SELECT o.ID order_id
     ,o.post_type channel
     ,m.meta_id
-    ,DATE_FORMAT(s.meta_value,'%Y-%m-%d')shipped
+    ,DATE_FORMAT(MAX(s.meta_value),'%Y-%m-%d')shipped
     ,d.meta_value delivery_est
     ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE meta_key='_shipping_first_name' AND post_id=o.ID LIMIT 1),(SELECT meta_value FROM wp_postmeta WHERE meta_key='_billing_first_name' AND post_id=o.ID LIMIT 1))fname
     ,(SELECT 1 FROM wp_postmeta JOIN wp_options ON option_name=CONCAT('sms_sb_',meta_value) WHERE meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)subscribe
@@ -1578,7 +1583,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       $carrier=$lm[1];
       if(isset($lm['st'])) $status=$lm['st'];
       if(stripos($status,'delivered')===false) $new_status=espb_track_status($order_id,$carrier,$tracking_num,$test); // Get Status
-      if($test>0) {$log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status"; if($new_status!=$status) $log_status.", New Status: $new_status";}
+      if($test>0) {$log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status"; if($new_status!=$status) $log_status.=", New Status: $new_status";}
 
       if($channel=='shop_order' && $new_status!=$status && $new_status!='InTransit' && ($send_sms>0 || $send_email=='on')) {
         if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);} else $delivery_date=$current_date;
