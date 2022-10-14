@@ -3,17 +3,17 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: Richard Lerma Design & Development
-Version: 3.1.3
+Version: 3.1.4
 Text Domain: r1cm
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 3.5.0
-WC tested up to: 6.8
+WC tested up to: 7.0
 */
 
-global $espb_version; $espb_version='3.1.3';
+global $espb_version; $espb_version='3.1.4';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -50,6 +50,7 @@ function espb_site_logo() {
   if(!empty($white_label_url)) return $white_label_url;
   $logo_id=get_theme_mod('custom_logo');
   if($logo_id>0) return wp_get_attachment_image_src($logo_id,'full')[0];
+  else return get_site_icon_url();
 }
 
 function espb_adminMenu() {
@@ -80,7 +81,7 @@ function espb_open_new_tab() { ?>
     function pb_open_new_tab() {
       a=document.getElementsByTagName("A");
       for(i=0; i<a.length; i++) {
-        if(a[i].href.indexOf('?page=pb-report')>0 || a[i].href.indexOf('?page=pb-queue')>0) a[i].setAttribute('target','_blank');
+        if(a[i].href.indexOf('?page=pb-report')>0 || a[i].href.indexOf('?page=pb-queue')>0) if(a[i].href.indexOf('&report_type')<0) a[i].setAttribute('target','_blank');
         if(a[i].href.indexOf('?page=pb-ship')>0) a[i].style.display='none';
       }
     }
@@ -803,13 +804,22 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
   return "$filter_parcel<div class='rates'>$sel_rate{$rates}</div>";
 }
 
+function espb_ship_date($current_time='') {
+  if(empty($current_time)) {$current_time=current_time('mysql'); $placeholder=1;} else $placeholder=0;
+  $ship_date=$current_time;
+  if(date('N',strtotime($ship_date))==6) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sat
+  if(date('H',strtotime($current_time))>=16 || date('N',strtotime($ship_date))==7) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sun or >=4PM
+  if($placeholder>0) $ship_date=date('Y-m-d',strtotime($ship_date));
+  return $ship_date;
+}
+
 function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$specialServices='',$pending='') {
   $shipment=json_encode($shipment);
   $result=espb_call('shipments',$shipment,"{$order_id}_$cache_key",$env,$carrier);
   $error=espb_is_err($result,$shipment,'shipments');
   if(!empty($error)) return $error;
 
-  $label='';
+  $label=$ship_date='';
   global $parcelTrackingNumber;
   if($result) foreach($result as $key=>$value) {
     if(!is_array($value)) if(espb_in_like($key,'parcelTrack,shipmentId')) ${$key}=$value; else continue;
@@ -841,9 +851,9 @@ function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$speci
   } else $tracking=array($new_tracking);
   if(!isset($dup_err)) {
     if(!isset($totalCarrierCharge) && isset($_POST['charge'])) $totalCarrierCharge=sanitize_text_field($_POST['charge']);
-    $ship_date=$current_time;
-    if(date('N',strtotime($ship_date))==6) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sat
-    if(date('H',strtotime($current_time))>=16 || date('N',strtotime($ship_date))==7) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sun or >=4PM
+    if(isset($_POST['ship_date'])) $ship_date=sanitize_text_field($_POST['ship_date']);
+    if(empty($ship_date)) $ship_date=espb_ship_date($current_time);
+
     update_post_meta($order_id,'_last_shipped',$ship_date);
     update_post_meta($order_id,'_wc_shipment_tracking_items',$tracking);
     update_post_meta($order_id,'_date_completed',$current_time_epoch);

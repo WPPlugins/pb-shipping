@@ -58,11 +58,13 @@ function espb_queue() {
 
   // Run Report
   $url=admin_url();
+  $product_id='product_id';
   $report=$override=$delete_link='';
   if($report_type=='reship') {
     $override='&override=1';
     if(current_user_can('edit_shop_orders')) $delete_link=" <a class='dashicons dashicons-dismiss pb_remove' title='Remove from queue' onclick=\"if(confirm('Are you sure you want to remove this order from the queue?')) {getE('action').value=1;getE('order_id').value=[order];pb_remove(this.parentElement.parentElement);getE('pb_reship').submit();pb_load_animation();}\"></a>";
   }
+  elseif($report_type=='variation') $product_id='variation_id';
   if(function_exists('amz_order_product')) $import_order='wp_import_order_product_lookup'; else $import_order='wp_wc_order_product_lookup';
   $ship_link="<a class='button' target='_blank' href='!#' style='color:var(--bgd_hl_clr);font-weight:bold;text-decoration:none' onclick=\"this.style.opacity='.3';window.open('{$url}admin.php?page=pb-ship&order_id=[order]$override','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');return false;\">Ship</a>";
   $report=$del_est=$addt_col='';
@@ -82,8 +84,8 @@ function espb_queue() {
     ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
     FROM (
         SELECT o.ID, post_type
-        ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_paid_date' LIMIT 1),o.post_date)post_date
-        ,CONCAT(CONCAT(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=IFNULL(op.product_id,ip.product_id)),'('),SUM(IFNULL(op.product_qty,ip.product_qty)),')'))item
+        ,o.post_date -- IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_paid_date' LIMIT 1),o.post_date)post_date
+        ,CONCAT(CONCAT(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=IFNULL(op.$product_id,ip.$product_id)),'('),SUM(IFNULL(op.product_qty,ip.product_qty)),')'))item
         ,o2.reship
         ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
         ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
@@ -104,10 +106,10 @@ function espb_queue() {
         )o2 ON o2.ID=o.ID
         LEFT JOIN wp_wc_order_product_lookup op ON op.order_id=o.ID
         LEFT JOIN $import_order ip ON ip.order_id=o.ID
-        GROUP BY o.ID,op.product_id,ip.product_id
+        GROUP BY o.ID,op.$product_id,ip.$product_id
     )i
     GROUP BY ID
-    ORDER BY 
+    ORDER BY CASE WHEN '$product_id'='variation_id' THEN item ELSE '' END,
      cutoff DESC
     ,POSITION('Corporate'IN method)DESC
     ,POSITION('Wholesale'IN method)DESC
@@ -153,7 +155,7 @@ function espb_queue() {
       $report.="</tr>";
     }
     if($report_type=='reship') $date_col='Queue Date'; else $date_col='Order Date';
-    $report="<table class='pb_rpt'><tr><th>Order</th><th>$date_col</th><th>Items</th><th>Method</th><th>Action</th>$addt_col</tr>$report</table>";
+    $report="<table class='pb_rpt'><tr><th>Order</th><th>$date_col</th><th><a href='?page=pb-queue&report_type=' style='text-decoration:none'>Product</a> | <a href='?page=pb-queue&report_type=variation' style='text-decoration:none'>Variation</a></th><th>Method</th><th>Action</th>$addt_col</tr>$report</table>";
   }
   
   if(empty($report)) $status.="<div class='err'>No pending shipments.</div>";?>
