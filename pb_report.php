@@ -80,7 +80,7 @@ function espb_reports() {
     ,m.meta_id
     ,m.meta_key
     ,m.meta_value label_meta
-    -- ,DATE_FORMAT(s.meta_value,'%b %e, %Y %r') last_shipped
+    -- ,DATE_FORMAT(s.meta_value,'%b %e, %Y %r')last_shipped
     FROM wp_posts o
     JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped'
     JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%'
@@ -94,6 +94,7 @@ function espb_reports() {
     AND m.meta_value NOT LIKE BINARY '%\"$report_type\"%'
     $filter
     -- AND m.meta_key NOT LIKE '%9405509202043040147111%'
+    AND s.meta_value<=NOW()
     AND s.meta_value>NOW()-INTERVAL 2 WEEK
     ORDER BY m.meta_id DESC;
   ");

@@ -3,8 +3,7 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: Richard Lerma Design & Development
-Version: 3.1.4
-Text Domain: r1cm
+Version: 3.1.5
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
@@ -13,7 +12,7 @@ WC requires at least: 3.5.0
 WC tested up to: 7.0
 */
 
-global $espb_version; $espb_version='3.1.4';
+global $espb_version; $espb_version='3.1.5';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -936,8 +935,9 @@ function espb_reprint_slip($order_id,$tracking_number,$method,$user_id) {
 function espb_track_url($carrier,$tracking) {
   if(empty($tracking)) return;
   $usps="https://tools.usps.com/go/TrackConfirmAction?tLabels=$tracking";
-  $ups="https://www.ups.com/track?tracknum=$tracking";
   $fedex="https://www.fedex.com/fedextrack/?trknbr=$tracking";
+  $ups="https://www.ups.com/track?tracknum=$tracking";
+  $dhl="https://www.dhl.com/us-en/home/tracking/tracking-express.html?submit=1&tracking-id=$tracking";
   $newgistics="https://clientconnect.shipment.co/track/$tracking";
   $default="https://parcelsapp.com/en/tracking/$tracking";
 
@@ -946,8 +946,10 @@ function espb_track_url($carrier,$tracking) {
     if(!empty($custom_url)) return $custom_url.$tracking; else return $newgistics;
   }
   if($carrier=='USPS' || (empty($carrier) && strlen($tracking)>=20)) return $usps;
+  if($carrier=='USPS' || (empty($carrier) && strlen($tracking)>=12 && strlen($tracking)<=14 && substr($tracking,0,2)=='LZ')) return $usps;
   if($carrier=='FEDEX' || (empty($carrier) && strlen($tracking)>=12 && strlen($tracking)<=14)) return $fedex;
   if($carrier=='UPS' || (empty($carrier) && substr($tracking,0,2)=='1Z')) return $ups;
+  if($carrier=='DHL' || (empty($carrier) && strlen($tracking)>=9 && strlen($tracking)<=11)) return $dhl;
   return $default;
 }
 

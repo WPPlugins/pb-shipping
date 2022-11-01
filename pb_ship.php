@@ -26,7 +26,7 @@ function espb_ship_order() {
   $site_url=site_url();
   $slip_note=get_option('pb_slip_note');
   global $parceltype; 
-  $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt=$val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product=$rtn_cache='';
+  $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt=$val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product=$rtn_cache=$ship_date='';
   $val_status='NOT VALIDATED_';
   $submit_type=$adj_ins_value=$rtn=$prv_rtn=0;
   if(!isset($_POST['submit_type']) && !empty(get_post_meta($order_id,'_last_shipped',true))) $wait=espb_fetch_delivery_status(0,$order_id);
@@ -152,9 +152,12 @@ function espb_ship_order() {
       $length=sanitize_text_field($_POST['length']);
       $width=sanitize_text_field($_POST['width']);
       $height=sanitize_text_field($_POST['height']);
-      update_option("pb_dim_$variation_cache",array($length,$width,$height,$weight),false);
     }
-    if($adj_prd<1) update_option("pb_dim_$product_cache",array($length,$width,$height,$weight),false);
+    if($adj_prd<1) {
+      update_option("pb_dim_$variation_cache",array($length,$width,$height,$weight),false);
+      update_option("pb_dim_$product_cache",array($length,$width,$height,$weight),false);
+    }
+    $ship_date=sanitize_text_field($_POST['ship_date']); set_transient("pb_ship_date_$user_id",$ship_date,21600);
 
     // Update User Default Options
     update_option("pb_default_color_scheme_$user_id",$color_scheme);
@@ -181,6 +184,7 @@ function espb_ship_order() {
       }
     }
     if(empty($carrier)) $carrier='USPS';
+    if(empty($ship_date)) $ship_date=get_transient("pb_ship_date_$user_id");
   }
 
 
@@ -434,8 +438,8 @@ function espb_ship_order() {
           <?php echo wp_nonce_field('purchase_label','pb_purchase_label');?>
           <input type='hidden' name='product_list' id='product_list' value='<?php if(!empty($_POST['product_list'])) echo $product_list;?>'>
           <input type='hidden' name='adj_product' id='adj_product' value=',<?php echo $variation_cache;?>'>
-          <input type='hidden' name='adj_weight' id='adj_weight' value='0'>
-          <input type='hidden' name='adj_dim' id='adj_dim' value='0'>
+          <input type='hidden' name='adj_weight' id='adj_weight' value='<?php if($adj_prd>0) echo $adj_weight; else echo 0;?>'>
+          <input type='hidden' name='adj_dim' id='adj_dim' value='<?php if($adj_prd>0) echo $adj_dim; else echo 0;?>'>
           <input type='hidden' name='tracking_number' id='tracking_number' value=''>
           <input type='hidden' name='serviceid' id='serviceid' value='<?php echo $serviceid;?>'>
           <input type='hidden' name='parceltype' id='parceltype' value='<?php echo $parceltype;?>'>
@@ -446,12 +450,21 @@ function espb_ship_order() {
           <input type='submit' name='quote' value='Preview Rates' style='margin-top:1em'>
           <input type='submit' name='approve' id='approve' value='Purchase Label' style='float:right;margin-top:1em;background:var(--txt_hl_clr);color:#fff' onclick='submit_type.value=1;this.form.submit();'>
           <div id='pb_options' style='display:none'>
+            <input type='text' name='ship_date' value='<?php echo $ship_date;?>' onfocus="(this.type='date')" placeholder='<?php echo espb_ship_date(); ?>' style='border: 1px solid #888'> <span class="dashicons dashicons-info-outline" style='vertical-align:middle' title='Ship Date. If not specified, will use next week day.'></span>
             <?php if(current_user_can('edit_posts')) {?>
               <div style='float:right;text-align:right'>
                 <input type='tel' name='user_induction_zip' placeholder='<?php if(!empty($facility_induction_zip)) echo "Induction Zip $facility_induction_zip"; else echo '5 digit Induction Zipcode';?>' title='5 digit Induction Zipcode' pattern="[0-9]{5}" style='border: 1px solid #888;' value='<?php echo $user_induction_zip;?>'>
-                <div title='Checking this box will not change the order status and will not trigger a shipment tracking email to customer.'><input type='checkbox' name='pending' <?php if(!empty($pending)) echo 'checked';?>> Suppress Customer Email</div>
+                <div title='Checking this box will not change the order status and will not trigger a shipment tracking email to customer.'><input type='checkbox' name='pending' <?php if(!empty($pending)) echo 'checked';?>> Suppress Email <span class="dashicons dashicons-info-outline" style='vertical-align:middle'></span></div>
               </div>
             <?php } ?>
+            <br>
+            <input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>','<?php echo $order_type;?>');">
+            <input type='button' value='Queue' onclick="open_pb_queue();">
+            <?php if(current_user_can('view_woocommerce_reports')) {?><input type='button' value='Reports' onclick="open_pb_report();"><?php } ?>
+            <?php if(current_user_can('manage_options')) {?>
+              <input type='button' onclick="window.open('<?php echo admin_url('options-general.php?page=pb-admin');?>')" value='Admin'>
+            <?php } ?>
+            <br>
             <select name='envir' onchange="this.style.color='#fff'; this.style.background='#2cbb2c'; if(this.options[this.selectedIndex].value=='prod') this.style.background='#d70080';">
               <option value='sandbox' <?php if($env!=='prod') echo 'selected';?>>Sandbox API
               <option value='prod' <?php if($env=='prod') echo 'selected';?>>Prod API
@@ -461,13 +474,6 @@ function espb_ship_order() {
               <option value='light' <?php if($color_scheme!=='light') echo 'selected';?>>Light
               <option value='dark' <?php if($color_scheme=='dark') echo 'selected';?>>Dark
             </select>
-            <br>
-            <input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>','<?php echo $order_type;?>');">
-            <input type='button' value='Queue' onclick="open_pb_queue();">
-            <?php if(current_user_can('view_woocommerce_reports')) {?><input type='button' value='Reports' onclick="open_pb_report();"><?php } ?>
-            <?php if(current_user_can('manage_options')) {?>
-              <input type='button' onclick="window.open('<?php echo admin_url('options-general.php?page=pb-admin');?>')" value='Admin'>
-            <?php } ?>
           </div>
         </div>
 
