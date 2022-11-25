@@ -3,7 +3,7 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: Richard Lerma Design & Development
-Version: 3.1.5
+Version: 3.1.6
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
@@ -12,7 +12,7 @@ WC requires at least: 3.5.0
 WC tested up to: 7.0
 */
 
-global $espb_version; $espb_version='3.1.5';
+global $espb_version; $espb_version='3.1.6';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -773,13 +773,16 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
     if($key=='rates') {
       foreach($value as $k=>$v) {
         foreach($v as $n=>$d) if(!is_array($d)) {
-          if(!espb_in_like($n,'carrier,serviceid,parcel,charge')) continue;
+          if(!espb_in_like($n,'carrier,serviceid,parcel,charge,ratetype')) continue;
+          if(espb_in_like($n,'ratetype')) $r_ratetypeid=$d;
           if(espb_in_like($n,'serviceid')) $r_serviceid=$d;
           if(espb_in_like($n,'parcel')) {$r_parceltype=$d; $parceltypes.="$d,";}
           if(espb_in_like($n,'charge')) {$rate.="<div class='".strtolower($n)."'>$".number_format($d,2)."</div>";$charge=number_format($d,2);}
           else $rate.="<div class='".strtolower($n)."'>".ucwords($n).' <b>'.strtoupper($d)."</b></div>";
         }
-        
+
+        if($r_ratetypeid=='RETAIL' && (stripos($rates,'CONTRACT')!==false || stripos($rates,'COMMERCIAL')!==false)) {$rate=''; continue;}
+
         if(($serviceid==$r_serviceid || ($serviceid=='HOM' && $r_serviceid=='GRD')) && ($parceltype==$r_parceltype || empty($parceltype)) && empty($class)) {
           if($carrier=='FEDEX' && $r_serviceid=='GRD') {
             if($serviceid=='HOM') {$r_serviceid='HOM'; $hom_sel='selected';} else $hom_sel='';
@@ -788,14 +791,15 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
         }
 
         if($serviceid==$r_serviceid && ($parceltype==$r_parceltype || empty($parceltype)) && empty($class)) {
-          $sel_rate="<div class='rate selected' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');getE('charge').value='$charge';\">$rate$switch_opt</div>";
+          $sel_rate="<div class='rate selected' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');getE('charge').value='$charge';\">$rate$switch_opt</div>";
           $sel_charge=$charge;
           $parceltype=$r_parceltype;
-        } else $rates.="<div class='rate' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');getE('charge').value='$charge';\">$rate</div>";
+        } else $rates.="<div class='rate' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');getE('charge').value='$charge';\">$rate</div>";
         $rate='';
       }
     }
   }
+
   $rates.="<input type='hidden' value='$sel_charge' id='charge' name='charge'>";
   $parcel_array=explode(',',$parceltypes);
   foreach($parcel_array as $pt) if(!empty($pt)) if(stripos($filter_parcel,"'$pt'")==false) $filter_parcel.="<option value='$pt' id='$pt'>$pt";

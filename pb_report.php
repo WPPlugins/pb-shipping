@@ -95,7 +95,7 @@ function espb_reports() {
     $filter
     -- AND m.meta_key NOT LIKE '%9405509202043040147111%'
     AND s.meta_value<=NOW()
-    AND s.meta_value>NOW()-INTERVAL 2 WEEK
+    AND s.meta_value>NOW()-INTERVAL 4 WEEK
     ORDER BY m.meta_id DESC;
   ");
 
@@ -277,15 +277,16 @@ function espb_reports() {
             </select>
             <select name='report_type' id='report_type' required onchange="pb_load_animation();document.getElementById('pb_report').submit();">
               <option value=''>Select Type
-              <option value='manifest' <?php if($report_type=='manifest') echo 'selected';?>>Day Manifest
-              <option value='container' <?php if($carrier!=='NEWGISTICS') echo ' disabled '; elseif($report_type=='container') echo 'selected';?>>Container
+              <option value='manifest' <?php if($report_type=='manifest') echo 'selected';?>>Pending Manifest
+              <option value='container' <?php if($carrier!=='NEWGISTICS') echo ' disabled '; elseif($report_type=='container') echo 'selected';?>>Pending Container
+              <option value='history' <?php if($report_type=='history') echo 'selected';?>>1 Month Label History
             </select>
             <select name='container_type' id='container_type' <?php if($report_type!='container' || $carrier!='Newgistics') echo "style='display:none'"; ?> onchange="pb_load_animation();document.getElementById('pb_report').submit();">
               <option value='carton' <?php if($container_type=='carton') echo 'selected';?>>Carton
               <option value='pallet' <?php if($container_type=='pallet') echo 'selected';?>>Pallet
               <option value='gaylord' <?php if($container_type=='gaylord') echo 'selected';?>>Gaylord
             </select>
-            <?php if($carrier!='NEWGISTICS') {?><br>
+            <?php if($carrier!='NEWGISTICS' && $report_type!='history') {?><br>
               <input type='checkbox' id='pickup' name='pickup' <?php if(!empty($pickup)) echo 'checked';?>> Request Pickup<br>
               <input type='text' name='special_instructions' id='special_instructions' placeholder='Provide pickup instructions / parcel location e.g. Warehouse' style='display:block;width:80%'>
             <?php } ?>
@@ -301,8 +302,10 @@ function espb_reports() {
             <input type='submit' name='quote' value='Preview' style='margin-top:1em'>
             <?php echo wp_nonce_field('finalize_report','pb_finalize_report');?>
             <input type='hidden' name='finalize' id='finalize' value='0'>
+            <?php if($report_type!='history' && $report_ct>0) {?>
             <input type='submit' name='approve' id='approve' value='Submit' style='float:right;margin-top:1em;background:var(--txt_hl_clr);color:#fff' onclick="if(getE('pickup')) if(getE('special_instructions')) {if(pickup.checked && special_instructions.value.length==0) {alert('Special Instructions Required.'); return false;}} finalize.value=1;this.form.submit();">
-            <?php } ?>
+            <?php }
+            } ?>
             <div id='pb_options' style='display:none'>
               <input type='button' value='Queue' onclick="open_pb_queue();">
               <?php if(current_user_can('manage_options')) { ?>
