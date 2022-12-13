@@ -3,7 +3,7 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: Richard Lerma Design & Development
-Version: 3.1.6
+Version: 3.1.9
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020 - richardlerma.com - All Rights Reserved
 License: GPLv3 or later
@@ -12,7 +12,7 @@ WC requires at least: 3.5.0
 WC tested up to: 7.0
 */
 
-global $espb_version; $espb_version='3.1.6';
+global $espb_version; $espb_version='3.1.9';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -620,7 +620,7 @@ function espb_order_data($order_id) {
     ,(SELECT DATE_FORMAT(meta_value,'%b %e, %Y %r') FROM wp_postmeta WHERE post_id=o.ID AND meta_key IN ('_last_shipped') ORDER BY 1 DESC LIMIT 1)shipped
     ,(SELECT GROUP_CONCAT(DISTINCT REPLACE(meta_key,'_pb_label_meta_','')) FROM wp_postmeta WHERE post_id=o.ID AND meta_key LIKE '_pb_label_meta_%' AND LENGTH(meta_value)>6)label_history
     ,LEFT(o.post_date,10)date_created
-    ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',a.length,'x',a.width,'x',a.height,'\\n',a.weight,'oz','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,CASE WHEN p.post_parent>0 AND p.post_title NOT LIKE CONCAT('%',RIGHT(p.post_excerpt,LOCATE(':',REVERSE(p.post_excerpt))-1)) THEN IFNULL(CONCAT('<br>',p.post_excerpt),'') ELSE '' END) SEPARATOR ';'),';','')product_list
+    ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'oz','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,CASE WHEN p.post_parent>0 AND p.post_title NOT LIKE CONCAT('%',RIGHT(p.post_excerpt,LOCATE(':',REVERSE(p.post_excerpt))-1)) THEN IFNULL(CONCAT('<br>',p.post_excerpt),'') ELSE '' END) SEPARATOR ';'),';','')product_list
     ,GROUP_CONCAT(DISTINCT CONCAT(IFNULL(NULLIF(po.variation_id,0),po.product_id),'x',po.product_qty+IFNULL(pr.product_qty,0)))variation_cache
     ,GROUP_CONCAT(CONCAT(po.product_id,'x',po.product_qty+IFNULL(pr.product_qty,0)))product_cache
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_order_total' LIMIT 1)total
@@ -896,44 +896,52 @@ function espb_reprint_label($order_id,$tracking_number) {
 }
 
 function espb_reprint_slip($order_id,$tracking_number,$method,$user_id) {
-  global $new_pb_label_meta;
-  global $parcelTrackingNumber;
+  global $new_pb_label_meta,$parcelTrackingNumber;
+  $slip=$weight=$tmp='';
   if(empty($new_pb_label_meta)) $label=get_post_meta($order_id,"_pb_label_meta_$tracking_number",true); else $label=$new_pb_label_meta;
   if(empty($tracking_number)) $tracking_number=$parcelTrackingNumber;
+
+  $tmp=get_option("pb_default_tmp_$user_id"); if(empty($tmp)) $tmp='';
+  if(isset($_POST['tmp'])) {
+    $tmp=sanitize_text_field($_POST['tmp']);
+    if(!empty($tmp)) {
+      if($tmp=='-') $tmp='';
+      update_option("pb_default_tmp_$user_id",$tmp);
+    }
+  }
+  
   if(is_array($label)) {
-    $tmp=get_option("pb_default_tmp_$user_id"); if(empty($tmp)) $tmp='';
-    if(isset($_POST['tmp'])) {
-      $tmp=sanitize_text_field($_POST['tmp']);
-      if(!empty($tmp)) {
-        if($tmp=='-') $tmp='';
-        update_option("pb_default_tmp_$user_id",$tmp);
-        $label['tmp']=$tmp;
-        update_post_meta($order_id,"_pb_label_meta_$tracking_number",$label);
-      }
+    if(!empty($tmp)) {
+      $label['tmp']=$tmp;
+      update_post_meta($order_id,"_pb_label_meta_$tracking_number",$label);
     }
     $weight=$label['oz'];
     $weight_lbs=number_format(($weight/16),1);
     $dim=str_replace('x',' x ',$label['dim']);
     $svc=$label['sps'];
     $uid=$label['uid'];
-    if(isset($label['tmp'])) $tmp=$label['tmp']; else $tmp='';
-    $slip='';
-    $slip.="
-    <div class='label_meta'>Weight: {$weight}oz ({$weight_lbs}lbs)<br>
-    Dimension: $dim(in)";
-    if(!empty($svc)) $slip.="<br>Special Service: $svc";
-    $slip.="<br>Printed: <span id='render_time'></span></div>";
-    $initials=substr(espb_usermeta($uid,'first_name'),0,1).substr(espb_usermeta($uid,'last_name'),0,1);
-    $slip.="<div style='display:inline-block;font-size:.9em'>Order ID $order_id<br>Method: $method<br>$tracking_number<br>Processor: $initials $tmp
-      <form name='pb_update_label' id='pb_update_label' method='POST' action='".admin_url('admin.php?page=pb-ship')."&order_id=$order_id&override=1' accept-charset='UTF-8 ISO-8859-1' style='display:inline;margin:0'>
-        <input type='hidden' name='submit_type45652811' value='1'>
-        <input type='hidden' name='tracking_number' value='$tracking_number'>
-        <input type='text' name='tmp' value='' class='noprint' placeholder='Addt Emp Initials' title='Use spacebar to clear initials' style='border:none;outline:none' onchange=\"if(this.value==' ')this.value='-';pb_load_animation();this.form.submit();\">
-      </form>
-    </div>
-    <script type='text/javascript'>var stamp=new Date().toLocaleString();render_time.innerHTML=stamp;</script>";
-    return $slip;
+    $method="<br>Method: $method<br>";
+  } else {
+    global $weight,$length,$width,$height;
+    $dim="$length x $width x $height";
   }
+  
+  $slip.="
+  <div class='label_meta'>Weight: {$weight}oz ({$weight_lbs}lbs)<br>
+  Dimension: $dim(in)";
+  if(!empty($svc)) $slip.="<br>Special Service: $svc";
+  $slip.="<br>Printed: <span id='render_time'></span></div>";
+  $initials=substr(espb_usermeta($uid,'first_name'),0,1).substr(espb_usermeta($uid,'last_name'),0,1);
+  $slip.="<div style='display:inline-block;font-size:.9em'>Order ID $order_id $method $tracking_number<br>Processor: $initials $tmp
+    <form name='pb_update_label' id='pb_update_label' method='POST' action='".admin_url('admin.php?page=pb-ship')."&order_id=$order_id&override=1' accept-charset='UTF-8 ISO-8859-1' style='display:inline;margin:0'>
+      <input type='hidden' name='submit_type45652811' value='1'>
+      <input type='hidden' name='tracking_number' value='$tracking_number'>
+      <input type='text' name='tmp' value='' class='noprint' placeholder='Addt Emp Initials' title='Use spacebar to clear initials' style='border:none;outline:none' onchange=\"if(this.value==' ')this.value='-';pb_load_animation();this.form.submit();\">
+    </form>
+  </div>
+  <script type='text/javascript'>var stamp=new Date().toLocaleString();render_time.innerHTML=stamp;</script>";
+  return $slip;
+
 }
 
 function espb_track_url($carrier,$tracking) {
@@ -1622,7 +1630,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
             $subject=$msg;
-            $body="Hi $fname,<br><br>$msg Re: Order ID $order_id.<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification and cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
+            $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
             if(class_exists('WP_Better_Emails')) $email_type='plain'; else $email_type='html';
             $headers=array("Content-Type:text/$email_type; charset=UTF-8","From: $site_name <support@$domain>","Reply-To: No Reply <no-reply@$domain>");
             if(get_transient("email_q_$email")) delete_transient("email_q_$email");

@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.0
-Stable tag: 3.1.6
+Stable tag: 3.1.9
 
 A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
@@ -29,7 +29,8 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
-= 3.1.6 = * Differentiate between display of retail and contract rates. Skip retail display when lower rate avail for identical service.
+= 3.1.9 = * Allow printing of packing slip without label purchase.
+= 3.1.8 = * Differentiate between display of retail and contract rates. Skip retail display when lower rate avail for identical service.
 = 3.1.5 = * Ship date logging, input and caching.
 = 3.1.4 = * Minor updates. Optional variation view for queue. WC tested up to: 7.0.
 = 3.1.3 = * Added packing slip note and optional logo url. Bug fix for duplicate meta. WC tested up to: 6.8.

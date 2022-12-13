@@ -56,6 +56,7 @@ function espb_ship_order() {
     $comments=$order[0]->comments;
 
   $products=espb_product_data($order_id);
+    global $weight,$length,$width,$height;
     $weight=$iteration=$adj_prd=0;
     $length=$width=$height=.1;
     
@@ -278,7 +279,10 @@ function espb_ship_order() {
       }
       if($submit_type>=2) { 
         if($submit_type==3) $label=espb_cancel_label($order_id,$tracking_number,$env); 
-        else $label=espb_reprint_label($order_id,$tracking_number);
+        else {
+          if(!isset($label_history)) $label='No History';
+          else $label=espb_reprint_label($order_id,$tracking_number);
+        }
       }
       else { // Print
         $rates=espb_create_obj_rates($carrier,$serviceid,$parceltype,$services,$adj_ins_value,$induction_zip);
@@ -459,6 +463,7 @@ function espb_ship_order() {
             <?php } ?>
             <br>
             <input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>','<?php echo $order_type;?>');">
+            <?php if(!isset($label_history)) { ?><input type='button' value='Packing Slip' onclick="tracking_number.value='0';override.value=1;submit_type.value=2;pb_load_animation();getE('pb_ship').submit();"><? } ?>
             <input type='button' value='Queue' onclick="open_pb_queue();">
             <?php if(current_user_can('view_woocommerce_reports')) {?><input type='button' value='Reports' onclick="open_pb_report();"><?php } ?>
             <?php if(current_user_can('manage_options')) {?>
