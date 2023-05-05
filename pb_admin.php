@@ -5,6 +5,7 @@ function espb_admin() {
   $site_name=get_bloginfo('name');
   $site_url=site_url();
   $logo_url=espb_site_logo();
+  $user_id=get_current_user_id();
   
   if(isset($_POST['developer_id']) && check_admin_referer('config_shipping','pb_config_shipping')) {
     $developer_id=sanitize_text_field($_POST['developer_id']); update_option('pb_developer_id',$developer_id,'yes');
@@ -116,10 +117,10 @@ function espb_admin() {
     $client_facility_address[0]=$s[0]->address;
     $client_facility_address2[0]=$s[0]->address_2;
     $client_facility_city[0]=$s[0]->city;
-    $client_facility_state[0]=substr($s[0]->ctry_state,-2);
+    if(!empty($s[0]->ctry_state)) $client_facility_state[0]=substr($s[0]->ctry_state,-2); else $client_facility_state[0]='';
     $client_facility_zip[0]=$s[0]->zip;
     $client_facility_induction_zip[0]=$s[0]->zip;
-    $client_facility_country[0]=substr($s[0]->ctry_state,0,2);
+    if(!empty($s[0]->ctry_state)) $client_facility_country[0]=substr($s[0]->ctry_state,0,2); else $client_facility_country[0]='';
     $client_facility_tel[0]=$s[0]->tel;
     $client_facility_email[0]=$s[0]->email;
   } else {

@@ -85,7 +85,7 @@ function espb_queue() {
     FROM (
         SELECT o.ID, post_type
         ,o.post_date -- IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_paid_date' LIMIT 1),o.post_date)post_date
-        ,CONCAT(CONCAT(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=IFNULL(op.$product_id,ip.$product_id)),'('),SUM(IFNULL(op.product_qty,ip.product_qty)),')'))item
+        ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=COALESCE(NULLIF(op.$product_id,0),ip.$product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
         ,o2.reship
         ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
         ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
@@ -224,8 +224,9 @@ function espb_queue() {
             <div id='pb_option' style='display:inline-block;float:unset;vertical-align:top'>
               <input type='button' style='float:unset;margin-right:.2em' value='Options' onclick="var pb_o=getE('pb_options'); if(pb_o.style.display=='inline-block') pb_o.style.display='none'; else {pb_o.style.display='inline-block';}">
               <div id='pb_options' style='display:none'>
-                <input type='button' value='Reports' style='margin-right:.5em' onclick="open_pb_report();">
-                <?php if(current_user_can('manage_options')) {?><input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=pb-admin');?>')" value='Admin'><?php } ?>
+                <input type='button' value='Reports' style='margin-right:.5em;float:none' onclick="open_pb_report();">
+                <?php if(current_user_can('manage_options')) {?><input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=pb-admin');?>')" value='Admin'>
+                <?php if(function_exists('amz_insert_orders')) {?><input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=amz_admin');?>')" value='Amazon API'><?php }} ?>
               </div>
             </div>
           <?php } ?>

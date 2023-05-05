@@ -324,13 +324,14 @@ function espb_ship_order() {
       <div id='uploading' class='progress'>Loading</div>
       <div id='neon_cat' class='progress'><img src='<?php echo plugins_url('pb-shipping/assets/neon_cat.gif');?>'></div>
 
-      <?php if(!empty($label)) { // Label ?>
+      <?php if(!empty($label)) { // Label 
+        if($label!='No History') { ?>
         <div class='module label noprint'>
           <div class='title'>Label</div>
           <?php echo $label;?>
         </div><br>
 
-        <?php if($submit_type<3 && stripos($label,'error code')==false) { // Packing Slip ?>
+        <?php } if($submit_type<3 && stripos($label,'error code')==false) { // Packing Slip ?>
         <div class='module slip'>
           <?php if($submit_type==1 && empty($rtn)) { ?><script type='text/javascript'>window.print();</script><?php } ?>
           <input type='button' value='Print Packing Slip' style='margin-left:2em' class='noprint' onclick="window.print();">
@@ -396,23 +397,23 @@ function espb_ship_order() {
           <input type='text' placeholder='Company' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $company;?>'><br>
           <div class='address <?php if($use_val_address<1 || empty($val_addressLines_1)) echo 'selected';?>' id='address_original' onclick="select_div(this.id,'address','use_val_address',0)">
             <div class='address_input' onclick="approve.classList.add('disabled')">
-              <input type='text' name='address1' required placeholder='Address Line 1' value='<?php echo $address1;?>'><br>
-              <input type='text' name='address2' placeholder='Address Line 2' value='<?php echo $address2;?>'><br>
-              <input type='text' name='city' required pattern='[A-Za-z ]{2,50}' placeholder='City' value='<?php echo $city;?>'>
-              <input type='text' name='state' required placeholder='State' class='short' pattern="[A-Za-z']{2}" title='2 Character State Code' value='<?php echo $state;?>'>
-              <input type='text' name='zip' required placeholder='Zip' style='width:33%' title='5-10 Digit Zipcode' value='<?php echo $zip;?>'>
-              <input type='text' name='country' required placeholder='Country' class='short' pattern="[A-Za-z']{2}" title='2 Character Country Code' value='<?php echo $country;?>'>
+              <input type='text' name='address1' required placeholder='Address Line 1' value="<?php echo $address1;?>"><br>
+              <input type='text' name='address2' placeholder='Address Line 2' value="<?php echo $address2;?>"><br>
+              <input type='text' name='city' required pattern='[A-Za-z ]{2,50}' placeholder='City' value="<?php echo $city;?>">
+              <input type='text' name='state' required placeholder='State' class='short' pattern="[A-Za-z']{2}" title='2 Character State Code' value="<?php echo $state;?>">
+              <input type='text' name='zip' required placeholder='Zip' style='width:33%' title='5-10 Digit Zipcode' value="<?php echo $zip;?>">
+              <input type='text' name='country' required placeholder='Country' class='short' pattern="[A-Za-z']{2}" title='2 Character Country Code' value="<?php echo $country;?>">
             </div>
             <div class='address_status'>ORIGINAL</div>
           </div>
           <div class='address <?php if($use_val_address>0 && !empty($val_addressLines_1)) echo 'selected';?>' id='address_validated' onclick="select_div(this.id,'address','use_val_address',1)">
             <div class='address_input'>
-              <input type='text' name='addressLines_1' placeholder='Address Line 1' value='<?php echo $val_addressLines_1;?>'><br>
-              <input type='text' name='addressLines_2' placeholder='Address Line 2' value='<?php echo $val_addressLines_2;?>'><br>
-              <input type='text' name='cityTown' placeholder='City' value='<?php echo $val_cityTown;?>'>
-              <input type='text' name='stateProvince' placeholder='State' class='short' value='<?php echo $val_stateProvince;?>'>
-              <input type='text' name='postalCode' placeholder='Zip' style='width:33%' value='<?php echo $val_postalCode;?>'>
-              <input type='text' name='countryCode' placeholder='Country' class='short' value='<?php echo $val_countryCode;?>'>
+              <input type='text' name='addressLines_1' placeholder='Address Line 1' value="<?php echo $val_addressLines_1;?>"><br>
+              <input type='text' name='addressLines_2' placeholder='Address Line 2' value="<?php echo $val_addressLines_2;?>"><br>
+              <input type='text' name='cityTown' placeholder='City' value="<?php echo $val_cityTown;?>">
+              <input type='text' name='stateProvince' placeholder='State' class='short' value="<?php echo $val_stateProvince;?>">
+              <input type='text' name='postalCode' placeholder='Zip' style='width:33%' value="<?php echo $val_postalCode;?>">
+              <input type='text' name='countryCode' placeholder='Country' class='short' value="<?php echo $val_countryCode;?>">
             </div>
             <div class='address_status'><?php echo substr($val_status,0,stripos($val_status,'_'));?> </div>
           </div>
@@ -458,12 +459,12 @@ function espb_ship_order() {
             <?php if(current_user_can('edit_posts')) {?>
               <div style='float:right;text-align:right'>
                 <input type='tel' name='user_induction_zip' placeholder='<?php if(!empty($facility_induction_zip)) echo "Induction Zip $facility_induction_zip"; else echo '5 digit Induction Zipcode';?>' title='5 digit Induction Zipcode' pattern="[0-9]{5}" style='border: 1px solid #888;' value='<?php echo $user_induction_zip;?>'>
-                <div title='Checking this box will not change the order status and will not trigger a shipment tracking email to customer.'><input type='checkbox' name='pending' <?php if(!empty($pending)) echo 'checked';?>> Suppress Email <span class="dashicons dashicons-info-outline" style='vertical-align:middle'></span></div>
+                <div title='Checking this box will delay order completion (status & customer completed email) until package receives initial acceptance scan from courier.'><input type='checkbox' name='pending' <?php if(!empty($pending)) echo 'checked';?>> Delay Email <span class="dashicons dashicons-info-outline" style='vertical-align:middle'></span></div>
               </div>
             <?php } ?>
             <br>
             <input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>','<?php echo $order_type;?>');">
-            <?php if(!isset($label_history)) { ?><input type='button' value='Packing Slip' onclick="tracking_number.value='0';override.value=1;submit_type.value=2;pb_load_animation();getE('pb_ship').submit();"><? } ?>
+            <?php if(!isset($label_history)) { ?><input type='button' value='Packing Slip' onclick="tracking_number.value='0';override.value=1;submit_type.value=2;pb_load_animation();getE('pb_ship').submit();"><?php } ?>
             <input type='button' value='Queue' onclick="open_pb_queue();">
             <?php if(current_user_can('view_woocommerce_reports')) {?><input type='button' value='Reports' onclick="open_pb_report();"><?php } ?>
             <?php if(current_user_can('manage_options')) {?>

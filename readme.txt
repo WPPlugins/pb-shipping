@@ -4,8 +4,8 @@ Tags: woocommerce, shipping, pitney bowes, package, postage, ship
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.0
-Stable tag: 3.1.9
+Tested up to: 6.2
+Stable tag: 3.2.0
 
 A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
@@ -29,7 +29,16 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
-= 3.1.9 = * Allow printing of packing slip without label purchase.
+= 3.2.0 = * Introduced tracking notifications for reships. Bug fix for table prefix in ship queue.
+= 3.1.22 = * Compatibility with WP 6.2, WC 7.6.
+= 3.1.20 = * Bug fix for PHP strict mode.
+= 3.1.19 = * Report improvements. Default to manifest. Improve search interface.
+= 3.1.18 = * History search improvements and bug fixes to pagination. Fix potential bugs in sms process.
+= 3.1.16 = * Improved label history reports. Added tracking number search.
+= 3.1.15 = * Improved storage efficiency of address validation cache.
+= 3.1.14 = * Potential fix for wp-db deprecation bug for WP<6.1.1.
+= 3.1.12 = * Minor bug fixes.
+= 3.1.11 = * Allow printing of packing slip without label purchase.
 = 3.1.8 = * Differentiate between display of retail and contract rates. Skip retail display when lower rate avail for identical service.
 = 3.1.5 = * Ship date logging, input and caching.
 = 3.1.4 = * Minor updates. Optional variation view for queue. WC tested up to: 7.0.
