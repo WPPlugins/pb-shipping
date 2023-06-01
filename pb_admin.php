@@ -80,18 +80,20 @@ function espb_admin() {
       $wc_method=array_map('sanitize_text_field',$_POST['wc_method']);
       update_option('pb_wc_method',$wc_method,'no');
       espb_r("DELETE FROM wp_options WHERE option_name LIKE 'pb_wc_method_%:%';");
-      $carrier=$service='';
+      $carrier=$service=$formula='';
       if(isset($_POST['carrier'])) $carrier=array_map('sanitize_text_field',$_POST['carrier']);
       if(isset($_POST['service'])) $service=array_map('sanitize_text_field',$_POST['service']);
+      if(isset($_POST['formula'])) $formula=array_map('sanitize_text_field',$_POST['formula']);
 
       $i=$m_ct=0;
       if(is_array($wc_method)) $m_ct=count($wc_method);
       if($m_ct>0) while($i<$m_ct) {
         $wc_method_i=$wc_method[$i];
-        $carrier_i=$service_i='';
+        $carrier_i=$service_i=$formula_i='';
         if(is_array($carrier)) $carrier_i=$carrier[$i];
         if(is_array($service)) $service_i=$service[$i];
-        update_option("pb_wc_method_$wc_method_i",array($carrier_i,$service_i),'no');
+        if(is_array($formula)) $formula_i=$formula[$i];
+        update_option("pb_wc_method_$wc_method_i",array($carrier_i,$service_i,$formula_i),'no');
         $i++;
       }
     }
@@ -169,6 +171,7 @@ function espb_admin() {
   $wc_method=get_option('pb_wc_method'); if(!is_array($wc_method)) $wc_method=array('');
   $carrier=get_option('pb_cart_carrier');
   $service=get_option('pb_cart_service');
+  $formula=get_option('pb_cart_formula');
   
   
   if(isset($_POST['enabled_carriers'])) {
@@ -219,6 +222,8 @@ function espb_admin() {
     .pb_alert .req{max-height:1.8em;padding:.4em;font-size:.8em;overflow:hidden;outline:none;background:#0073aa;color:#fff;white-space:pre;-webkit-transition:all 1s;transition:all 1s}
     .pb_alert .req:focus{max-height:49em;overflow:auto}
     .pb_alert .req:before{content:'API Call Details:';display:block;font-weight:bold;font-size:1em;margin:0 0 1em .3em;cursor:pointer}
+    .pb_alert button{cursor:pointer;margin:.5em 0;padding:.5em;border:1px solid #ccc;background:#fff;border-radius:3px;appearance:none}
+    .pb_alert button:hover{background:#f1f9ff}
     .carrier_acct_id{background:#eee;opacity:.5}
     #config_FE .button,#config_UP .button{background:#fff;padding:.5em}
   </style>
@@ -250,37 +255,47 @@ function espb_admin() {
 
     if(empty($developer_id)) { $error=1; ?> 
       <div class='pb_alert' style='border-left:5px solid #d92593'>
-        <span class='dashicons dashicons-warning' style='color:#207cb0'></span> Pitney Bowes sandbox account (required): <a href='https://signup.pitneybowes.com/signup/shipping' target='_blank'>Register for free</a> or <a href='https://login.pitneybowes.com/developerhub' target='_blank'>Log In</a>.
-        <br><br>The following items are required to upgrade from a Sandbox account to Production:
-        <ul>
-          <li>Proof of registered business (Articles of Organization, Articles of Incorporation, Certificate of Formation, etc)
-          <li>EIN (Nine-digit number assigned by the Internal Revenue Service to business entities operating in the United States)
-          <li>Physical operating address
-          <li>Signed NDA (Provided by your Pitney Bowes representative)
-          <li>Business bank account and optional ACH setup
-        </ul>
+        <span class='dashicons dashicons-warning'></span> Pitney Bowes sandbox account (required):
+        <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'>
+          <a href='https://developerhub.shippingapi.pitneybowes.com/signup/new-account' target='_blank'><button>Register for free</button></a>
+          <br><a href='https://login2.pitneybowes.com/login?productId=shipperapplication&flow=v2' target='_blank'><button>Log In</button></a>
+        </div>
+        <br><span class="dashicons dashicons-editor-help"></span> <b>To upgrade from Sandbox to Production, Pitney Bowes may ask for the following:</b>
+        <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'>
+          <ul style='padding:0 2em'>
+            <li>Proof of registered business (Articles of Organization, Articles of Incorporation, Certificate of Formation, etc)
+            <li>EIN (Nine-digit number assigned by the Internal Revenue Service to business entities operating in the United States)
+            <li>Physical operating address
+            <li>Signed NDA (Provided by your Pitney Bowes representative)
+            <li>Business bank account and optional ACH setup
+          </ul>
+        </div>
       </div>
     <?php }
     
     if($wc_active!==1) { $error=1; ?>
       <div class='notice notice-error' style='padding:1em'> WooCommerce install required: <a href='https://wordpress.org/plugins/woocommerce/' target='_blank'>Download for free</a> or <a href='plugins.php' target='_blank'>Activate</a>.</div>
-    <?php }
+    <?php } ?>
 
-    if(empty($error)) {
+ 
+    <div class='pb_alert' style='border-left:5px solid #207cb0'>
+      <span class="dashicons dashicons-editor-help"></span> <b>Need help?</b><br>
+      <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'>
+        <span class="dashicons dashicons-arrow-right-alt2"></span> For help with your Pitney Bowes account, contact <a href='mailto:shippingapisupport@pb.com'>shippingapisupport@pb.com</a> or <a href='tel:1-855-393-8874'>1-855-393-8874</a><br>
+        <span class="dashicons dashicons-arrow-right-alt2"></span> For plugin questions or implementation, contact <a href='https://richardlerma.com/contact' target='_blank'>https://richardlerma.com/contact</a>
+      </div>
+    </div>
+    
+    <?php if(empty($error)) {
       if(!empty($production_key.$production_secret)) $setup='Production'; else $setup='Sandbox'; ?>
-      <div class='pb_alert' style='border-left:5px solid #207cb0'><span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> <?php echo $setup;?> setup complete.<br>
+      <div class='pb_alert' style='border-left:5px solid #00b42b'><span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> <?php echo $setup;?> setup complete.<br>
         <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'><b>Begin shipping:</b><br><br>
           <div><span class="dashicons dashicons-groups" style='color:#b8b7b7'></span> Users with the WooCommerce privilege "edit_shop_orders" may print labels.</div>
           <div><span class="dashicons dashicons-align-pull-left" style='color:#b8b7b7'></span> Find the "Ship Queue" menu under WooCommerce, or find the "Ship" button next to each order in the WooCommerce <a href='edit.php?post_type=shop_order' style='font-weight:bold;text-decoration:none'>order list</a></div>
-          <br>
-          <div><span class="dashicons dashicons-editor-help" style='color:#b8b7b7'></span> Need help?
-            <div style='margin-left:2em'>
-            For help with your Pitney Bowes account, contact <a href='mailto:shippingapisupport@pb.com'>shippingapisupport@pb.com</a> or <a href='tel:1-855-393-8874'>1-855-393-8874</a><br>
-            For plugin-specific issues, contact us at <a href='https://richardlerma.com/contact' target='_blank'>https://richardlerma.com/contact</a>
-            </div>
         </div>
-      </div><?php } ?>
- 
+      </div><?php 
+    } ?>
+
     <br>
     <h4>Admin Settings</h4>
     <form id='pb_admin' method='post' action='<?php echo admin_url('admin.php?page=pb-admin');?>'>
@@ -288,12 +303,12 @@ function espb_admin() {
         <tr>
           <td nowrap>Developer ID<span class='pb_req'>*</span></td>
           <td><input type='search' required pattern='[0-9]{7,9}' class='regular-text' name='developer_id' placeholder='Developer ID' title='8 Digit Developer ID' value='<?php echo $developer_id;?>'>
-          <a href='https://developerportal.pitneybowes.com/profile' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a></td></tr>
+          <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/account' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a></td></tr>
         <tr>
           <td nowrap>Merchant ID<span class='pb_req'>*</span></td>
           <td>
             <input type='search' required pattern='[0-9]{10,12}' class='regular-text' name='merchant_id' placeholder='Merchant ID' title='10 Digit Merchant ID' value='<?php echo $merchant_id;?>'>
-            <a href='https://developerportal.pitneybowes.com/shipping/searchMerchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a>
+            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a>
           </td>
         </tr>
         <tr>
@@ -308,7 +323,7 @@ function espb_admin() {
               <div id='sandbox_key_input' style='display:<?php echo $display_sandbox;?>'>
                 <input type='search' pattern='[A-Za-z0-9]{30,50}' <?php echo $req_sandbox;?> class='regular-text' name='sandbox_key' id='sandbox_key' placeholder='Sandbox Key' title='Sandbox Key' value=''> 
                 <input type='search' pattern='[A-Za-z0-9]{16,29}' <?php echo $req_sandbox;?> class='regular-text' name='sandbox_secret' id='sandbox_secret' style='-webkit-text-security:disc' placeholder='Sandbox Secret' title='Sandbox Secret' value='' autocomplete='off'>
-                <a href='https://developerportal.pitneybowes.com/shipping/apikeys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a>
+                <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/api-keys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a>
               </div>
           </td>
         </tr>
@@ -325,7 +340,7 @@ function espb_admin() {
               <div id='production_key_input' style='display:<?php echo $display_production;?>'>
                 <input type='search' pattern='[A-Za-z0-9]{30,50}' class='regular-text' name='production_key' id='production_key' placeholder='Production Key' title='Production Key' value=''> 
                 <input type='search' pattern='[A-Za-z0-9]{16,29}' class='regular-text' name='production_secret' id='production_secret' style='-webkit-text-security:disc' placeholder='Production Secret' title='Production Secret' value='' autocomplete='off'>
-                <a href='https://developerportal.pitneybowes.com/shipping/apikeys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a><br>
+                <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/api-keys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a><br>
 
                 <div class='pb_alert' style='border-left:5px solid #d92593'>
                   <a href='https://developerportal.pitneybowes.com/upgrade/shipping' target='_blank'><span class="dashicons dashicons-info-outline"></span> Done testing?<div style='margin:1em 0 0'>Contact a PB representative at shippingapisupport@pb.com to obtain production keys.</div></a>
@@ -548,6 +563,17 @@ function espb_admin() {
           <td nowrap>Shipping</span></td>
           <td><a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a New Shipping Method</a> <div style='display:inline;margin:1em'> or use an existing method below.</div></td>
         </tr>
+        
+        <tr>
+          <td nowrap style='vertical-align:text-top'>Origin Facility</td>
+          <td>
+            <select name='origin_facility'>
+              <option value=''>Origin
+              <?php if($origin_facility=='') $origin_facility=get_option("pb_default_{$carrier_i}_facility_$user_id"); if($origin_facility=='') $origin_facility=0; echo espb_list_facility($origin_facility,0); ?>
+            </select>
+          </td>
+        </tr>
+        
         <tr id='pb_mtd' <?php if(empty($quote)) echo "style='display:none'"; ?>>
           <td nowrap style='vertical-align:text-top'>Existing Methods</td>
           <td class='items'><?php
@@ -569,8 +595,8 @@ function espb_admin() {
             if($m_ct>0) while($i<$m_ct) {
               $wc_method_i=$wc_method[$i];
               $method_array=get_option("pb_wc_method_$wc_method_i");
-              $carrier_i=$service_i='';
-              if($method_array) {$carrier_i=$method_array[0];$service_i=$method_array[1];}
+              $carrier_i=$service_i=$formula_i='';
+              if($method_array) {$carrier_i=$method_array[0];$service_i=$method_array[1];$formula_i=$method_array[2];}
               ?>
               <div id='wc_method_<?php echo $i;?>'>
                 <select name='wc_method[]'>
@@ -588,6 +614,8 @@ function espb_admin() {
                   <?php echo espb_list_services($carrier_i,$service_i); ?>
                 </select>
 
+                <input type='text' name='formula[]' title='[ship_cost], [cart_value], [cart_qty], [cart_oz]' placeholder='Formula (optional)' style='min-width:15em' value='<?php echo $formula_i; ?>'>
+
                 <a href='#!' onclick="pb_add_item('add',this.parentElement,'wc_method');"><span class='dashicons dashicons-insert'></span></a>
                 <a href='#!' onclick="pb_add_item('remove',this.parentElement,'wc_method');" <?php if($i<1) echo "style='display:none'";?>><span class='dashicons dashicons-remove'></span></a>
 
@@ -597,13 +625,13 @@ function espb_admin() {
           </td>
         </tr>
         
-        <tr>
-          <td nowrap style='vertical-align:text-top'>Origin Facility</td>
+        <tr id='pb_sdf' <?php if(empty($quote)) echo "style='display:none'"; ?>>
+          <td nowrap style='vertical-align:text-top'>Formula Variables</td>
           <td>
-            <select name='origin_facility'>
-              <option value=''>Origin
-              <?php if($origin_facility=='') $origin_facility=get_option("pb_default_{$carrier_i}_facility_$user_id"); if($origin_facility=='') $origin_facility=0; echo espb_list_facility($origin_facility,0); ?>
-            </select>
+            <b>[ship_cost]</b> Live rate returned by PB<br>
+            <b>[cart_value]</b> Total value in cart<br>
+            <b>[cart_qty]</b> Total product quantity in cart<br>
+            <b>[cart_oz]</b> Total weight of cart in ounces
           </td>
         </tr>
         

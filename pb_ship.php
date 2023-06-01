@@ -26,7 +26,7 @@ function espb_ship_order() {
   $site_url=site_url();
   $slip_note=get_option('pb_slip_note');
   global $parceltype; 
-  $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt=$val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product=$rtn_cache=$ship_date='';
+  $serviceid=$parceltype=$shipped=$use_val_address=$services=$tracking_number=$label=$sopt=$val_addressLines_1=$val_addressLines_2=$val_cityTown=$val_stateProvince=$val_postalCode=$val_countryCode=$induction_zip=$user_induction_zip=$sys_calc_dim=$sys_calc_weight=$user_cached_dim=$user_cached_weight=$user_cached_alert=$adj_product=$rtn_cache=$ship_date='';
   $val_status='NOT VALIDATED_';
   $submit_type=$adj_ins_value=$rtn=$prv_rtn=0;
   if(!isset($_POST['submit_type']) && !empty(get_post_meta($order_id,'_last_shipped',true))) $wait=espb_fetch_delivery_status(0,$order_id);
@@ -57,9 +57,9 @@ function espb_ship_order() {
 
   $products=espb_product_data($order_id);
     global $weight,$length,$width,$height;
-    $weight=$iteration=$adj_prd=0;
-    $length=$width=$height=.1;
-    
+    $weight=$adj_prd=0;
+    $length=$width=$height=$vol=.1;
+
     // Product DIM cache
     if(isset($_POST['adj_product'])) {
       $adj_product=trim(sanitize_text_field($_POST['adj_product']),',');
@@ -75,23 +75,22 @@ function espb_ship_order() {
       $weight+=$p->total_weight;
       $dim=array($p->length,$p->width,$p->height);
       sort($dim,SORT_NUMERIC);
+      
+      if(!empty($dim[0])) {
+        $iwidth=number_format($dim[0],1);
+        $iheight=number_format($dim[1],1);
+        $ilength=number_format($dim[2],1);
+        $vol+=($ilength*$iwidth*$iheight)*$qty;
+      }
+    }
+    $width=number_format(sqrt($vol));
+    $length=number_format($width);
+    $height=number_format($width/2);
 
-      $iwidth=number_format($dim[0],0);
-      $iheight=number_format($dim[1],0);
-      $ilength=number_format($dim[2],0);
-
-      if($iwidth>$width) $width=$iwidth;
-      if($ilength>$length) $length=$ilength;
-      if($iheight>$height) $height=$iheight;
-
-      if($p->qty>1) $width=$width+($iwidth*$p->qty);
-      else if($iteration>0) $width=$width+$iwidth;
-      $iteration++;
-    } 
-    if($width>($length*2)) $width=$length*2;
-    $box_weight=((($width*$length*$height)/($height*2))/200)*16; // Est box weight
+    $box_weight=number_format(($vol*($width/3))*.0625); // Est box weight
     if($box_weight<1) $box_weight=1;
     $weight+=$box_weight;
+    
     $sys_calc_dim="Sys: $length x $width x $height";
     $sys_weight=number_format($weight,0,'.','');
     $sys_calc_weight="Sys: {$sys_weight}oz";
@@ -224,7 +223,9 @@ function espb_ship_order() {
     // Induction Zip Logic
     $facility_zip=get_option('pb_client_facility_zip')[$facility];
     $facility_induction_zip=get_option('pb_client_facility_induction_zip')[$facility];
-    if(isset($_POST['user_induction_zip'])) $user_induction_zip=sanitize_text_field($_POST['user_induction_zip']); else $user_induction_zip='';
+    if(isset($_POST['user_induction_zip'])) {$user_induction_zip=sanitize_text_field($_POST['user_induction_zip']); set_transient("pb_induction_zip_$user_id",$user_induction_zip,21600);}
+    else $user_induction_zip=get_transient("pb_induction_zip_$user_id");
+
     if(!empty($user_induction_zip)) $induction_zip=$user_induction_zip;
     elseif(!empty($facility_induction_zip) && empty($rtn)) $induction_zip=$facility_induction_zip;
     if(!empty($induction_zip)) if(substr("$facility_zip",0,5)==$induction_zip) $induction_zip='';

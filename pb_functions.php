@@ -3,16 +3,16 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.0
+Version: 3.2.2
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
-WC requires at least: 3.5.0
+WC requires at least: 5.0
 WC tested up to: 7.6
 */
 
-global $espb_version; $espb_version='3.2.0';
+global $espb_version; $espb_version='3.2.2';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -326,10 +326,7 @@ function espb_cart_rate($rates,$package) {
   
   $i=$m_ct=0;
   if(is_array($wc_method)) $m_ct=count($wc_method);
-  if($m_ct>0) while($i<$m_ct) {
-    $wc_method_i=$wc_method[$i];
-    if(!isset($rates[$wc_method_i])) {$i++;continue;}
-
+  if($m_ct>0) {
     global $woocommerce;
     $cust=$woocommerce->customer;
     $first_name=$cust->get_shipping_first_name();
@@ -343,7 +340,6 @@ function espb_cart_rate($rates,$package) {
     $country=$cust->get_shipping_country();
     $email=$cust->get_billing_email();
     $phone=$cust->get_billing_phone();
-    
     $toAddress=espb_create_obj_toAddress($address1,$address2,$city,$state,$zip,$country,$company,"$first_name $last_name",$phone,$email);
     
     $facility=get_option("pb_origin_facility"); if(empty($facility)) $facility=0;
@@ -353,56 +349,82 @@ function espb_cart_rate($rates,$package) {
     $shipment->toAddress=$toAddress;
 
     $cart=$woocommerce->cart;
-    $cart_total=$woocommerce->cart->total;
+    $cart_total=$woocommerce->cart->subtotal;
     $weight=$cart->cart_contents_weight;
-    $iteration=0;
-    $length=$width=$height=0;
+    $length=$width=$height=$vol=.1;
     foreach($cart->cart_contents as $cart_item) {
       $p=$cart_item['data'];
       $qty=$cart_item['quantity'];
       $dim=array($p->get_length(),$p->get_width(),$p->get_height());
       sort($dim,SORT_NUMERIC);
+      
       if(!empty($dim[0])) {
-        $iwidth=number_format($dim[0]);
-        $iheight=number_format($dim[1]);
-        $ilength=number_format($dim[2]);
-
-        if($iwidth>$width) $width=$iwidth;
-        if($ilength>$length) $length=$ilength;
-        if($iheight>$height) $height=$iheight;
-
-        if($qty>1) $width=$width+($iwidth*$qty); 
-        else if($iteration>0) $width=$width+$iwidth;
+        $iwidth=number_format($dim[0],1);
+        $iheight=number_format($dim[1],1);
+        $ilength=number_format($dim[2],1);
+        $vol+=($ilength*$iwidth*$iheight)*$qty;
       }
-      $i++;
     }
-    if($width>$length) $width=$length;
+    $width=number_format(sqrt($vol));
+    $length=number_format($width);
+    $height=number_format($width/2);
+
+    $box_weight=number_format(($vol*($width/3))*.0625); // Est box weight
+    if($box_weight<1) $box_weight=1;
+    $weight+=$box_weight;
 
     $adj_ins_value=$cart_total;
     if($cart_total<101) $adj_ins_value=101;
     $parcel=espb_create_obj_parcel($weight,$length,$width,$height,'',$cart_total);
     $shipment->parcel=$parcel;
 
-    // Prep for call
-    $method_array=get_option("pb_wc_method_$wc_method_i");
-    $carrier_i=$method_array[0];
-    $service_i=$method_array[1];
-    $service_array=explode('-',$service_i);
-    $sel_service=$service_array[0];
-    $sel_parcel=$service_array[1];
-    if($carrier_i=='USPS' && ($sel_service=='FCM'||$sel_service=='PM')) $services='DelCon,'; else $services='';
-    
-    $rate=espb_create_obj_rates($carrier_i,$sel_service,$sel_parcel,$services,$adj_ins_value);
-    $shipment->rates=[$rate];
-    $cache_key="$carrier_i-$service_i-$length-x-$width-x-$height-$weight-$city-$state-$zip";
-    $sel_rate=espb_single_rate($carrier_i,$service_i,$shipment,$cache_key);
+    while($i<$m_ct) {
+      $wc_method_i=$wc_method[$i];
+      if(!isset($rates[$wc_method_i])) {$i++;continue;}
 
-    if(!empty($sel_rate)) {$rates[$wc_method_i]->cost=$sel_rate; if(current_user_can('manage_options')) update_option('pb_cart_rate_troubleshoot',"$sel_rate: $cache_key");}
-    $i++;
+      $method_array=get_option("pb_wc_method_$wc_method_i");
+      $carrier_i=$method_array[0];
+      $service_i=$method_array[1];
+      if(isset($method_array[2])) $formula_i=$method_array[2]; else $formula_i='';
+      $service_array=explode('-',$service_i);
+      $sel_service=$service_array[0];
+      $sel_parcel=$service_array[1];
+      if($carrier_i=='USPS' && ($sel_service=='FCM'||$sel_service=='PM')) $services='DelCon,'; else $services='';
+
+      $rate=espb_create_obj_rates($carrier_i,$sel_service,$sel_parcel,$services,$adj_ins_value);
+      $shipment->rates=[$rate];
+      $cache_key="$carrier_i-$service_i-$length-x-$width-x-$height-$weight-$city-$state-$zip";
+      $sel_rate=espb_single_rate($carrier_i,$service_i,$shipment,$cache_key);
+
+      if(!empty($sel_rate)) {
+        if(!empty($formula_i)) $new_rate=pb_cost_formula($formula_i,$sel_rate,$cart_total,$qty,$weight);
+        if(current_user_can('manage_options')) update_option('pb_cart_rate_troubleshoot',"Method:{$rates[$wc_method_i]->cost}, Live:$sel_rate, Formula: $new_rate=$formula_i, $cache_key");
+        if(!empty($new_rate)) $sel_rate=$new_rate;
+        $rates[$wc_method_i]->cost=$sel_rate; 
+      }
+      $i++;
+    }
   }
   return $rates;
 }
 add_filter('woocommerce_package_rates','espb_cart_rate',10,2);
+
+
+function pb_cost_formula($formula,$ship_cost,$cart_value,$cart_qty,$cart_oz) {
+  if(empty($formula)) return;
+  if(is_numeric($formula)) return $formula;
+  if(is_string($formula)) {
+    $formula=preg_replace('/<[^>]+>/','',$formula);
+    $formula=preg_replace('/\[|\]/','',$formula);
+    $formula=preg_replace('/ship_cost/',$ship_cost,$formula);
+    $formula=preg_replace('/cart_value/',$cart_value,$formula);
+    $formula=preg_replace('/cart_qty/',$cart_qty,$formula);
+    $formula=preg_replace('/cart_oz/',$cart_oz,$formula);
+    $new_rate=eval("return $formula;");
+    if($new_rate) return number_format($new_rate,2);
+  }
+  return 0;
+}
 
 
 function espb_single_rate($carrier,$sel_service,$shipment,$cache_key) {
@@ -814,7 +836,7 @@ function espb_ship_date($current_time='') {
   if(empty($current_time)) {$current_time=current_time('mysql'); $placeholder=1;} else $placeholder=0;
   $ship_date=$current_time;
   if(date('N',strtotime($ship_date))==6) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sat
-  if(date('H',strtotime($current_time))>=16 || date('N',strtotime($ship_date))==7) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sun or >=4PM
+  if(date('H',strtotime($current_time))>=17 || date('N',strtotime($ship_date))==7) $ship_date=date('Y-m-d',strtotime($ship_date.'+1 days')); // Sun or >=5PM
   if($placeholder>0) $ship_date=date('Y-m-d',strtotime($ship_date));
   return $ship_date;
 }
@@ -877,6 +899,7 @@ function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$speci
 }
 
 function espb_complete_wc_order($order_id) {
+  $current_time=current_time('mysql');
   $order=espb_r("
     SELECT ID order_id, post_type, post_status
     FROM wp_posts
@@ -887,19 +910,20 @@ function espb_complete_wc_order($order_id) {
 
   foreach($order as $o) {
     $post=array('ID'=>$o->order_id,'post_status'=>'wc-completed');
+    set_transient("completed_email_sent_$order_id",$current_time,86400);
     wp_update_post($post);
 
     if(in_array('woocommerce/woocommerce.php',apply_filters('active_plugins',get_option('active_plugins')))) {
       $email_options=get_option('woocommerce_customer_completed_order_settings');
       if($email_options['enabled']=='yes') {
-        $WC_Emails = new WC_Emails();
-        $WC_Emails->init();
-        $email_tracking=new WC_Email_Customer_Completed_Order();
-        $email_tracking->trigger($o->order_id);
+        $emails=WC()->mailer()->get_emails();
+        $order_completed_email=$emails['WC_Email_Customer_Completed_Order'];
+        $order_completed_email->trigger($o->order_id);
       }
     }
   }
 }
+
 
 function espb_reprint_label($order_id,$tracking_number) {
   $old_label=get_post_meta($order_id,"_pb_label_meta_$tracking_number",true);
@@ -1009,7 +1033,7 @@ function espb_label_history($order_id,$label_history) {
       if(stripos($status,'delivered')===false && stripos($status,'cancel')===false && !isset($_POST['submit_type'])) $status=espb_track_status($order_id,$carrier,$tracking_number);
       $label_i="<a target='_blank' title='$dim\n{$weight}oz ({$weight_lbs}lbs)\n$$totalCarrierCharge\n$status' href='$track_url'>$tracking_number</a>";
       $label_i="<b>$carrier<br>$parcelType, $serviceId</b><br>{$label_i}$ship_dt";
-      if(stripos($status,'cancel')===false && stripos($status,'returnToSender')===false)
+      if(stripos($status,'cancel')===false)
         $label_i.="
         <input type='button' value='Reprint' onclick=\"tracking_number.value='$tracking_number';submit_type.value=2;pb_load_animation();getE('pb_ship').submit();\">
         <input type='button' value='Cancel' onclick=\"if(!confirm('Are you sure you want to cancel this label? This action cannot be undone.'))return false;tracking_number.value='$tracking_number';submit_type.value=3;pb_load_animation();getE('pb_ship').submit();\">";
@@ -1587,8 +1611,8 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     ,(SELECT 1 FROM wp_postmeta JOIN wp_options ON option_name=CONCAT('sms_sb_',meta_value) WHERE meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)subscribe
     ,(SELECT meta_value FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)phone
     ,(SELECT LOWER(meta_value) FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_email' AND post_id=o.ID LIMIT 1)email
-    ,IFNULL(m.meta_key,'') label
-    ,IFNULL(m.meta_value,'') label_meta
+    ,IFNULL(m.meta_key,'')label
+    ,IFNULL(m.meta_value,'')label_meta
     FROM wp_posts o
     JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped' AND s.meta_value>=NOW()-INTERVAL 20 DAY
     LEFT JOIN wp_postmeta d ON d.post_id=o.ID AND d.meta_key='delivery_est' AND DATE_FORMAT(d.meta_value,'%Y-%m-%d')>DATE_FORMAT(s.meta_value,'%Y-%m-%d')
@@ -1613,6 +1637,8 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     $url=site_url();
     $domain=str_replace('www.','',explode("//",$url,2)[1]);
     $to=$log_status='';
+    if(class_exists('WP_Better_Emails')) $email_type='plain'; else $email_type='html';
+    $headers=array("Content-Type:text/$email_type; charset=UTF-8","From: $site_name <support@$domain>","Reply-To: No Reply <no-reply@$domain>");
 
     foreach($shipments as $s) {
       $exception=$reship=0;
@@ -1639,16 +1665,13 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
       if($channel=='shop_order' && $new_status!=$status) {
 
-        $subject=$msg;
-        if(class_exists('WP_Better_Emails')) $email_type='plain'; else $email_type='html';
-        $headers=array("Content-Type:text/$email_type; charset=UTF-8","From: $site_name <support@$domain>","Reply-To: No Reply <no-reply@$domain>");
-
-        if($new_status=='InTransit' || $new_status=='Acceptance') {
+        if(stripos('InTransit,Acceptance',$new_status)!==false) {
           if($order_status=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
-          elseif($order_status=='wc-completed' && $send_email=='on') { // Send Tracking email
+          elseif($order_status=='wc-completed' && $send_email=='on' && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
             $msg="Your $site_name shipment is in transit.";
+            $subject=$msg;
             if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
             $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
             if(get_transient("email_q_$email")) delete_transient("email_q_$email");
@@ -1683,6 +1706,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
             elseif($send_email=='on') {
               if($to==$email || stripos($email,'@')===false) continue;
               $to=$email;
+              $subject=$msg;
               $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
               if(get_transient("email_q_$email")) delete_transient("email_q_$email");
               set_transient("email_q_$email",array("$subject","$body",$headers),43200); // Queue Email

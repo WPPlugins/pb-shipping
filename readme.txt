@@ -1,11 +1,11 @@
 === Enterprise Shipping for Pitney Bowes ===
 Contributors: rermis
-Tags: woocommerce, shipping, pitney bowes, package, postage, ship
+Tags: woocommerce, shipping, live rates, pitney bowes, package, postage, ship
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.2
-Stable tag: 3.2.0
+Stable tag: 3.2.2
 
 A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
@@ -14,11 +14,12 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 = Special Features =
 * Ship by USPS, PB, FedEx or UPS
+* Display live customizable rates in your cart
 * Print labels right from your order list
 * Compatible with WooCommerce Shipment Tracking
 * Includes options for address validation and special services like insurance
-* Email and SMS delivery notifications
-* Pitney Bowes account required (Proof of registered business, physical address, business bank account and signed NDA required)
+* Email delivery notifications, plus support for SMS
+* Free Pitney Bowes account required (Registered business, physical address, business bank account and NDA required)
 
 
 == Installation ==
@@ -29,6 +30,8 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 3.2.2 = * Formula support using cart live rate. Bug fixes to completed email formatting.
+= 3.2.1 = * Induction zip caching. Minor bug fixes.
 = 3.2.0 = * Introduced tracking notifications for reships. Bug fix for table prefix in ship queue.
 = 3.1.22 = * Compatibility with WP 6.2, WC 7.6.
 = 3.1.20 = * Bug fix for PHP strict mode.

@@ -93,7 +93,7 @@ function espb_reports() {
       WHERE o.post_type IN ('shop_order','import_order')
       AND o.post_status IN ('wc-processing','wc-completed')
       AND m.meta_value NOT LIKE '%\"cancel\"%'
-      AND m.meta_value NOT LIKE '%\"returnToSender\"%'
+      -- AND m.meta_value NOT LIKE '%\"returnToSender\"%'
       AND m.meta_value NOT LIKE '%/inbound/%'
       AND m.meta_value LIKE '%\"$carrier\"%'
       AND m.meta_value LIKE '%\"$client_facility_id\"%'
