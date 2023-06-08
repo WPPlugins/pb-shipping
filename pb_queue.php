@@ -72,6 +72,8 @@ function espb_queue() {
   if(empty($af_reship_script)) $po=espb_r("
     SELECT ID, post_type
     ,CASE 
+      WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 6 DAY,'%y%m%d') THEN .5
+      WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 4 DAY,'%y%m%d') THEN 1
       WHEN DATE_FORMAT(post_date,'%y%m%d')<DATE_FORMAT(NOW(),'%y%m%d') THEN DATEDIFF(now(),post_date)
       WHEN DATE_FORMAT(post_date,'%y%m%d %H')<DATE_FORMAT(NOW(),'%y%m%d 12') THEN .5
       ELSE 0 
@@ -79,7 +81,7 @@ function espb_queue() {
     ,DATE_FORMAT(post_date,'%b %e, %Y<br>%r')order_date
     ,GROUP_CONCAT(DISTINCT item SEPARATOR '<br>')items
     ,method
-    ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=i.ID LIMIT 1)delivery_est
+    ,delivery_est
     ,reship
     ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
     FROM (
@@ -89,6 +91,7 @@ function espb_queue() {
         ,o2.reship
         ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
         ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
+        ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=o.ID LIMIT 1)delivery_est
         FROM wp_posts o 
         JOIN (
           SELECT o.ID, 0 reship
@@ -116,8 +119,7 @@ function espb_queue() {
     ,POSITION('Ins'IN method) DESC
     ,reship
     ,POSITION('Priority'IN method) DESC
-    ,item
-    ,items
+    ,DATE_FORMAT(post_date,'%y%m%d%r')
   ");
 
   $unshipped=$reships=0;
@@ -135,13 +137,13 @@ function espb_queue() {
         $order_date=$o->order_date;
       }
       if($order_id==$o->ID) $highlight='background:lightgreen;';
-      elseif($o->reship<1 && $o->cutoff>0) {if($o->cutoff>=2) $highlight.="box-shadow:15px 0px 5px -9px red"; elseif($o->cutoff>=1) $highlight.="box-shadow:12px 0px 5px -9px orange"; else $highlight.="box-shadow:10px 0px 5px -9px #0078ae";}
-      $report.="<tr style='line-height:1.5em;$highlight'>";
+      elseif($o->reship<1 && $o->cutoff>0) {if($o->cutoff>=2) $highlight.="box-shadow:10px 0px 5px -9px red"; elseif($o->cutoff>=1) $highlight.="box-shadow:10px 0px 4px -9px orange"; else $highlight.="box-shadow:10px 0px 3px -9px #06ca0e";}
+      $report.="<tr style='line-height:1.5em'>";
       $report.="<td><a class='button' onclick=\"open_wc_order('{$o->ID}','{$o->post_type}')\">{$o->ID}</a></td>";
       $report.="<td nowrap>$order_date</td>";
       $report.="<td style='white-space:nowrap'>{$o->items}</td>";
       $report.="<td>{$o->method}</td>";
-      $report.="<td nowrap>".str_replace("[order]",$o->ID,$ship_link)."</td>";
+      $report.="<td nowrap style='$highlight'>".str_replace("[order]",$o->ID,$ship_link)."</td>";
 
       if($report_type=='reship') {
         $addt_col='<th>Reship</th><th>Remove</th>';

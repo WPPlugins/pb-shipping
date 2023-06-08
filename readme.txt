@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.2
-Stable tag: 3.2.2
+Stable tag: 3.2.4
 
 A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
@@ -30,6 +30,8 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 3.2.4 = * Improvements to delivery date support in queue.
+= 3.2.3 = * Minor bug fixes to setup.
 = 3.2.2 = * Formula support using cart live rate. Bug fixes to completed email formatting.
 = 3.2.1 = * Induction zip caching. Minor bug fixes.
 = 3.2.0 = * Introduced tracking notifications for reships. Bug fix for table prefix in ship queue.

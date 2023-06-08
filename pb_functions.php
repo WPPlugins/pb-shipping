@@ -3,7 +3,7 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.2
+Version: 3.2.4
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
@@ -12,7 +12,7 @@ WC requires at least: 5.0
 WC tested up to: 7.6
 */
 
-global $espb_version; $espb_version='3.2.2';
+global $espb_version; $espb_version='3.2.4';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}

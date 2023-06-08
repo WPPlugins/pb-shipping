@@ -1,7 +1,7 @@
 <?php if(!defined('ABSPATH')) exit;
 
 function espb_admin() {
-  $error='';
+  $error=$carrier_i=$service_i=$formula_i='';
   $site_name=get_bloginfo('name');
   $site_url=site_url();
   $logo_url=espb_site_logo();
@@ -89,7 +89,6 @@ function espb_admin() {
       if(is_array($wc_method)) $m_ct=count($wc_method);
       if($m_ct>0) while($i<$m_ct) {
         $wc_method_i=$wc_method[$i];
-        $carrier_i=$service_i=$formula_i='';
         if(is_array($carrier)) $carrier_i=$carrier[$i];
         if(is_array($service)) $service_i=$service[$i];
         if(is_array($formula)) $formula_i=$formula[$i];
