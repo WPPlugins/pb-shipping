@@ -3,7 +3,7 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.4
+Version: 3.2.5
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
@@ -12,7 +12,7 @@ WC requires at least: 5.0
 WC tested up to: 7.6
 */
 
-global $espb_version; $espb_version='3.2.4';
+global $espb_version; $espb_version='3.2.5';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1581,7 +1581,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
   $max_id_condition=$grp_condition=$max_id='';
 
 
-  if($rpt_id>0) $grp_condition="AND m.meta_value LIKE '%i:$rpt_id;%'";
+  if($rpt_id>0) $grp_condition="AND m.meta_value LIKE '%i:$rpt_id;%' GROUP BY m.meta_id";
   if($order_id>0) $grp_condition="AND o.ID=$order_id";
   if($target<1) {
     if(empty($last_type) && $send_sms>0) {
@@ -1618,7 +1618,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     LEFT JOIN wp_postmeta d ON d.post_id=o.ID AND d.meta_key='delivery_est' AND DATE_FORMAT(d.meta_value,'%Y-%m-%d')>DATE_FORMAT(s.meta_value,'%Y-%m-%d')
     JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value NOT LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%returnToSender%' AND m.meta_value NOT LIKE '%delivered,%'
     WHERE o.post_type IN ('import_order','shop_order')
-    AND (LENGTH('$target')>1 OR (d.post_id IS NULL OR DATE_FORMAT(d.meta_value,'%Y-%m-%d') BETWEEN DATE_FORMAT(NOW()-INTERVAL 3 DAY,'%Y-%m-%d') AND DATE_FORMAT(NOW()+INTERVAL 7 DAY,'%Y-%m-%d')))
+    AND (LENGTH('$target')>1 OR (d.post_id IS NULL OR DATE_FORMAT(d.meta_value,'%Y-%m-%d') BETWEEN DATE_FORMAT(NOW()-INTERVAL 3 DAY,'%Y-%m-%d') AND DATE_FORMAT(NOW()+INTERVAL 10 DAY,'%Y-%m-%d')))
     AND o.post_status NOT IN ('wc-cancelled','trash')
     $max_id_condition
     $grp_condition
@@ -1696,7 +1696,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
               $body="Hi PB Shipping Admin,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
               wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
             }
-            
+
             if($send_sms>0 && strlen($phone)>=10 && date('H',$now)<20) {
               $sms="$msg $track_url";
               if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");
@@ -1707,7 +1707,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
               if($to==$email || stripos($email,'@')===false) continue;
               $to=$email;
               $subject=$msg;
-              $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
+              $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to $site_name order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
               if(get_transient("email_q_$email")) delete_transient("email_q_$email");
               set_transient("email_q_$email",array("$subject","$body",$headers),43200); // Queue Email
             }

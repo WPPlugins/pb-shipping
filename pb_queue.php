@@ -137,7 +137,7 @@ function espb_queue() {
         $order_date=$o->order_date;
       }
       if($order_id==$o->ID) $highlight='background:lightgreen;';
-      elseif($o->reship<1 && $o->cutoff>0) {if($o->cutoff>=2) $highlight.="box-shadow:10px 0px 5px -9px red"; elseif($o->cutoff>=1) $highlight.="box-shadow:10px 0px 4px -9px orange"; else $highlight.="box-shadow:10px 0px 3px -9px #06ca0e";}
+      elseif($o->reship<1 && $o->cutoff>=0) {if($o->cutoff>=2) $highlight.="box-shadow:10px 0px 5px -9px red"; elseif($o->cutoff>=1) $highlight.="box-shadow:10px 0px 4px -9px orange"; else $highlight.="box-shadow:10px 0px 3px -9px #06ca0e";}
       $report.="<tr style='line-height:1.5em'>";
       $report.="<td><a class='button' onclick=\"open_wc_order('{$o->ID}','{$o->post_type}')\">{$o->ID}</a></td>";
       $report.="<td nowrap>$order_date</td>";
