@@ -71,7 +71,7 @@ function espb_ship_order() {
     foreach($products as $p) {
       if($p->variation_id>0 && stripos(",$variation_cache","{$p->variation_id}x")==false) continue; // Skip if variation removed from shipment
       if($p->variation_id<1 && stripos(",$product_cache","{$p->product_id}x")==false) continue; // Skip if product removed from shipment
-
+      $qty=$p->qty;
       $weight+=$p->total_weight;
       $dim=array($p->length,$p->width,$p->height);
       sort($dim,SORT_NUMERIC);
@@ -294,7 +294,7 @@ function espb_ship_order() {
         $shipment->documents=$documents;
 
         $cache_key="$carrier-$serviceid-$sopt-$parceltype-$adj_ins_value-$length-x-$width-x-$height-$weight-$services-$ins_value-$induction_zip-$city-$state-$zip-$rtn";
-        $label=espb_ship($order_id,$cache_key,$shipment,$client_facility_id,$env,$carrier,$services,$pending);
+        $label=espb_ship($order_id,$cache_key,$shipment,$client_facility_id,$env,$carrier,$services,$pending,$rtn);
       }
     }
     if(empty($label)) { // Preview

@@ -3,16 +3,16 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.5
+Version: 3.2.8
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 5.0
-WC tested up to: 7.6
+WC tested up to: 8.0
 */
 
-global $espb_version; $espb_version='3.2.5';
+global $espb_version; $espb_version='3.2.8';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -324,7 +324,7 @@ function espb_cart_rate($rates,$package) {
   if(!empty($restrict_user) && espb_usermeta(0,'ID')!=$restrict_user) return $rates;
   $wc_method=get_option('pb_wc_method');
   
-  $i=$m_ct=0;
+  $i=$m_ct=$new_rate=0;
   if(is_array($wc_method)) $m_ct=count($wc_method);
   if($m_ct>0) {
     global $woocommerce;
@@ -793,7 +793,14 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
   $error=espb_is_err($result,$shipment,'rates');
   if(!empty($error)) return $error;
 
-  $rates=$rate=$sel_rate=$class=$parceltypes=$filter_parcel=$sel_charge=$switch_opt='';
+  $rates=$rate=$sel_rate=$class=$parceltypes=$filter_parcel=$sel_charge=$switch_opt=$svc_desc='';
+  $svc_descs=array(
+    array('svc'=>'UGA','name'=>'Ground Advantage'),
+    array('svc'=>'LIB','name'=>'Library Mail'),
+    array('svc'=>'MEDIA','name'=>'Media Mail'),
+    array('svc'=>'PM','name'=>'Priority Mail')
+  );
+
   if($result) foreach($result as $key=>$value) {
     if($key=='rates') {
       foreach($value as $k=>$v) {
@@ -803,6 +810,11 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
           if(espb_in_like($n,'serviceid')) $r_serviceid=$d;
           if(espb_in_like($n,'parcel')) {$r_parceltype=$d; $parceltypes.="$d,";}
           if(espb_in_like($n,'charge')) {$rate.="<div class='".strtolower($n)."'>$".number_format($d,2)."</div>";$charge=number_format($d,2);}
+          elseif(espb_in_like($n,'serviceid')) {
+            $svc_key=array_search($r_serviceid,array_column($svc_descs,'svc'));
+            if(isset($svc_descs[$svc_key])) $svc_desc=$svc_descs[$svc_key]['name']; else $svc_desc=ucwords($n).' <b>'.strtoupper($d).'</b>';
+            $rate.="<div class='".strtolower($n)."'><b>$svc_desc</b></div>";
+          }
           else $rate.="<div class='".strtolower($n)."'>".ucwords($n).' <b>'.strtoupper($d)."</b></div>";
         }
 
@@ -841,7 +853,7 @@ function espb_ship_date($current_time='') {
   return $ship_date;
 }
 
-function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$specialServices='',$pending='') {
+function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$specialServices='',$pending='',$rtn='') {
   $shipment=json_encode($shipment);
   $result=espb_call('shipments',$shipment,"{$order_id}_$cache_key",$env,$carrier);
   $error=espb_is_err($result,$shipment,'shipments');
@@ -882,10 +894,12 @@ function espb_ship($order_id,$cache_key,$shipment,$facility,$env,$carrier,$speci
     if(isset($_POST['ship_date'])) $ship_date=sanitize_text_field($_POST['ship_date']);
     if(empty($ship_date)) $ship_date=espb_ship_date($current_time);
 
-    update_post_meta($order_id,'_last_shipped',$ship_date);
     update_post_meta($order_id,'_wc_shipment_tracking_items',$tracking);
-    update_post_meta($order_id,'_date_completed',$current_time_epoch);
-    update_post_meta($order_id,'_completed_date',$current_time);
+    if(empty($rtn)) {
+      update_post_meta($order_id,'_last_shipped',$ship_date);
+      update_post_meta($order_id,'_date_completed',$current_time_epoch);
+      update_post_meta($order_id,'_completed_date',$current_time);
+    }
     $tmp=get_option("pb_default_tmp_$uid"); if(empty($tmp)) $tmp='';
     global $new_pb_label_meta;
     $new_pb_label_meta=array($contents,$carrier,$parcelType,$serviceId,'sps'=>$specialServices,'sid'=>$shipmentId,'dim'=>"{$length}x{$width}x$height",'oz'=>$weight,'tot'=>$totalCarrierCharge,'dt'=>"$current_time_epoch",'fc'=>"$facility",'uid'=>$uid,'tmp'=>$tmp);
@@ -1663,9 +1677,9 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       if(stripos($status,'delivered')===false) $new_status=espb_track_status($order_id,$carrier,$tracking_num,$test); // Get Status
       if($test>0) {$log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status"; if($new_status!=$status) $log_status.=", New Status: $new_status";}
 
-      if($channel=='shop_order' && $new_status!=$status) {
+      if($new_status!=$status) {
 
-        if(stripos('InTransit,Acceptance',$new_status)!==false) {
+        if($channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
           if($order_status=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
           elseif($order_status=='wc-completed' && $send_email=='on' && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
@@ -1679,11 +1693,12 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           }
         }
 
-        if($new_status!='InTransit' && ($send_sms>0 || $send_email=='on')) {
+        if($new_status!='InTransit') {
           if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);} else $delivery_date=$current_date;
           if(!empty($new_status) && $delivery_date==$current_date && stripos('OutForDelivery,DeliveryAttempt,Delivered,Exception,ReadyForPickup',$new_status)!==false) { // Delivery event today
             if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
             $new_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
+            
             if(stripos($new_status,'Delivered')!==false) $msg="Your $site_name shipment has been $new_status!";
             elseif(stripos($new_status,'Out')!==false) $msg="Your $site_name shipment is $new_status.";
             elseif(stripos($new_status,'Exception')!==false) {$msg="Your $site_name shipment has an $new_status.";$exception=1;}
@@ -1693,23 +1708,26 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
             if($exception>0) {
               $admin_email=get_option('admin_email');
+              $subject=$msg;
               $body="Hi PB Shipping Admin,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
               wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
             }
 
-            if($send_sms>0 && strlen($phone)>=10 && date('H',$now)<20) {
-              $sms="$msg $track_url";
-              if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");
-              $transient=set_transient("sms_q$phone",array("$sms",'0','prod API'),43200); // Queue SMS
-              if($test>0) $log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status, Phone: $phone, Transient: $transient, SMS: $sms";
-            }
-            elseif($send_email=='on') {
-              if($to==$email || stripos($email,'@')===false) continue;
-              $to=$email;
-              $subject=$msg;
-              $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to $site_name order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
-              if(get_transient("email_q_$email")) delete_transient("email_q_$email");
-              set_transient("email_q_$email",array("$subject","$body",$headers),43200); // Queue Email
+            if($channel=='shop_order' && ($send_sms>0 || $send_email=='on')) {
+              if($send_sms>0 && strlen($phone)>=10 && date('H',$now)<20) {
+                $sms="$msg $track_url";
+                if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");
+                $transient=set_transient("sms_q$phone",array("$sms",'0','prod API'),43200); // Queue SMS
+                if($test>0) $log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status, Phone: $phone, Transient: $transient, SMS: $sms";
+              }
+              elseif($send_email=='on') {
+                if($to==$email || stripos($email,'@')===false) continue;
+                $to=$email;
+                $subject=$msg;
+                $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to $site_name order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
+                if(get_transient("email_q_$email")) delete_transient("email_q_$email");
+                set_transient("email_q_$email",array("$subject","$body",$headers),43200); // Queue Email
+              }
             }
 
           }

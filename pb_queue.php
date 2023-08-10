@@ -119,7 +119,7 @@ function espb_queue() {
     ,POSITION('Ins'IN method) DESC
     ,reship
     ,POSITION('Priority'IN method) DESC
-    ,DATE_FORMAT(post_date,'%y%m%d%r')
+    ,DATE_FORMAT(post_date,'%y%m%d%H%i%s')
   ");
 
   $unshipped=$reships=0;

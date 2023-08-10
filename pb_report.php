@@ -27,6 +27,15 @@ function espb_reports() {
   if(isset($_POST['min_label'])) $min_label=intval($_POST['min_label']);
   if(isset($_POST['max_label'])) $max_label=intval($_POST['max_label']);
 
+  if((isset($_POST['pb_ship_dt']) && isset($_POST['order_id'])) && check_admin_referer('ship_dt','pb_ship_dt')) { // update ship date
+    $sorder_id=intval($_POST['order_id']);
+    $sdate=sanitize_text_field($_POST['sdate']);
+    if($sorder_id>0) {
+      $report_type='history';
+      update_post_meta($sorder_id,'_last_shipped',$sdate);
+    }
+  }
+  
   // Get Parameters
   if(isset($_GET['rpt_id'])) $rpt_id=intval($_GET['rpt_id']);
   if($dlv_status>0) espb_fetch_delivery_status($rpt_id);
@@ -77,16 +86,18 @@ function espb_reports() {
     ");
   
   } else {
-    if(isset($_POST['offset'])) $offset=intval($_POST['offset']);
+    if(isset($_POST['offset']) && !isset($_POST['pb_ship_dt'])) $offset=intval($_POST['offset']);
     if(isset($_POST['search_tracking'])) $search_tracking=sanitize_text_field($_POST['search_tracking']);
     if(!empty($search_tracking)) {$offset=0; $filter.=" AND m.meta_key LIKE '%$search_tracking'";}
-    if(empty($filter)) $filter.=" AND s.meta_value>NOW()-INTERVAL 1 YEAR";
+    if(empty($filter)) $filter.=" AND s.meta_value>NOW()-INTERVAL 1 MONTH";
+    if($report_type!='history') $filter.=" AND s.meta_value<=NOW()+INTERVAL 1 DAY";
+
     $report_data=espb_r("
       SELECT DISTINCT o.ID order_id
       ,m.meta_id
       ,m.meta_key
       ,m.meta_value label_meta
-      -- ,DATE_FORMAT(s.meta_value,'%b %e, %Y %r')last_shipped
+      ,DATE_FORMAT(s.meta_value,'%Y-%m-%d')ship_dt
       FROM wp_posts o
       JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped'
       JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%'
@@ -99,7 +110,6 @@ function espb_reports() {
       AND m.meta_value LIKE '%\"$client_facility_id\"%'
       AND m.meta_value NOT LIKE BINARY '%\"$report_type\"%'
       $filter
-      AND s.meta_value<=NOW()
       ORDER BY m.meta_id DESC
       LIMIT 100 OFFSET $offset;
     ");
@@ -111,19 +121,42 @@ function espb_reports() {
     $max_ship_dt='';
     foreach($report_data as $r) {
       $order_id=$r->order_id;
+      $ship_dt=$r->ship_dt;
       $meta_key=$r->meta_key;
       $tracking=str_replace('_pb_label_meta_','',$meta_key);
       $lm=$r->label_meta;
       $lm=unserialize($lm);
-      if(isset($lm['dt'])) {$ship_dt=date('Y-m-d G:i:s',$lm['dt']); if(strtotime($ship_dt)>$max_ship_dt)$max_ship_dt=strtotime($ship_dt);} else $ship_dt='';
+      if(isset($lm['dt'])) {$label_dt=date('Y-m-d G:i:s',$lm['dt']); if(strtotime($label_dt)>$max_ship_dt)$max_ship_dt=strtotime($label_dt);} else $label_dt='';
       if(isset($lm[1])) $carrier=$lm[1];
       if(isset($lm[3])) $service_id=$lm[3];
       if(isset($lm['oz'])) {$oz=$lm['oz']; if($oz>0) {$lbs=number_format(($oz/16),1); $tot_oz+=$oz;}}
       if(isset($lm['tot'])) {$cost=$lm['tot']; $tot_cost+=$cost;}
       if(isset($lm['st'])) $status=$lm['st']; else $status='Pending';
-      //if($dlv_status>0 && isset($lm['dt'])) if(stripos($status,'delivered')===false) $status=espb_track_status($order_id,$carrier,$tracking); // Now handled by espb_fetch_delivery_status before query
       $track_url=espb_track_url($carrier,$tracking);
-      $report.="<tr title='Label ID {$r->meta_id}'><td>$client_facility_name</td><td>$ship_dt</td><td onclick=\"window.open('".admin_url('admin.php?page=pb-ship&order_id=')."$order_id&override=1','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $order_id</td><td align='right'>{$lbs}lbs<br>$$cost</td><td onclick=\"window.open('$track_url','Track','width=760,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $carrier $service_id<br>$tracking</td><td>$status</td></tr>";
+      if($sorder_id==$order_id) $style="style='background:#cfffcf'"; else $style='';
+      $report.="
+      <tr title='Label ID {$r->meta_id}' $style>
+        <td>$client_facility_name</td>
+        <td nowrap>$label_dt</td>
+        <td nowrap onclick=\"sdate$order_id.style.display='block';sdate$order_id.focus();\">$ship_dt <input title='Press enter to save' type='search' id='sdate$order_id' onchange='ship_dt($order_id,this.value)'; required value='$ship_dt' style='display:none'></td>
+        <td onclick=\"window.open('".admin_url('admin.php?page=pb-ship&order_id=')."$order_id&override=1','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $order_id</td>
+        <td align='right'>{$lbs}lbs<br>$$cost</td>
+        <td onclick=\"window.open('$track_url','Track','width=760,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $carrier $service_id<br>$tracking</td>
+        <td>$status</td>
+      </tr>
+      <form name='pb_ship_dt' id='pb_ship_dt' method='post' accept-charset='UTF-8 ISO-8859-1'>
+        ".wp_nonce_field('ship_dt','pb_ship_dt')."
+        <input type='hidden' id='sdate' name='sdate'>
+        <input type='hidden' id='order_id' name='order_id'>
+      </form>
+      <script type='text/javascript'>
+        function ship_dt(oid,ship_dt) {
+          document.getElementById('order_id').value=oid;
+          document.getElementById('sdate').value=ship_dt;
+          document.getElementById('pb_ship_dt').submit();
+        }
+      </script>
+      ";
       if(is_array($usps_deleted_manifest)) {if(!in_array($tracking,$usps_deleted_manifest,true)) array_push($tracking_array,$tracking);} else array_push($tracking_array,$tracking);// Prep tracking array
       $report_ct++;
 
@@ -133,8 +166,7 @@ function espb_reports() {
         unset($lm["$post_type"]);
         update_post_meta($order_id,$meta_key,$lm); // Update label meta
       }
-      
-      //if($report_type=='manifest' && $finalize>0 && $delete_report<1 && $rpt_id<1 && check_admin_referer('finalize_report','pb_finalize_report')) espb_complete_wc_order($order_id);
+
     }
     $tracking_ct=count($tracking_array);
     if($report_ct>1) $plr='s'; else $plr='';
@@ -151,7 +183,7 @@ function espb_reports() {
     $avg_cost=number_format(($tot_cost/$report_ct),2);
     $tot_cost=number_format($tot_cost,2);
     if($tot_oz>0) $tot_lb=number_format(($tot_oz/16),1);
-    $report="<table class='pb_rpt'><tr><th>Facility</th><th>Date</th><th>Order</th><th style='text-align:right' title='$$tot_cost (Avg $$avg_cost)\n{$tot_lb}lbs'>Totals</th><th>Labels ($report_ct item$plr)</th><th>Delivery Status</td></tr>$report</table>";
+    $report="<table class='pb_rpt'><tr><th>Facility</th><th>Label Date</th><th>Ship Date</th><th>Order</th><th style='text-align:right' title='$$tot_cost (Avg $$avg_cost)\n{$tot_lb}lbs'>Totals</th><th>Labels ($report_ct item$plr)</th><th>Delivery Status</td></tr>$report</table>";
 
     if($finalize>0 && $delete_report<1 && $rpt_id<1 && check_admin_referer('finalize_report','pb_finalize_report')) { // Submit
     
