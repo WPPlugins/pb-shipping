@@ -5,19 +5,19 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.3
-Stable tag: 3.2.8
+Stable tag: 3.2.14
 
-A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
+A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 == Description ==
-A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
+A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 = Special Features =
-* Ship by USPS, PB, FedEx or UPS
-* Display live customizable rates in your cart
-* Print labels right from your order list
+* Print US domestic labels by USPS, PB, FedEx or UPS
+* Display live customizable rates in cart
+* Print labels directly from WooCommerce orders
 * Compatible with WooCommerce Shipment Tracking
-* Includes options for address validation and special services like insurance
+* Includes options for US address validation and special services like insurance
 * Email delivery notifications, plus support for SMS
 * Free Pitney Bowes account required (Registered business, physical address, business bank account and NDA required)
 
@@ -30,6 +30,10 @@ A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 3.2.14 = * Bug fixes to live cart rate and cart caching. Improvements to packing weight est.
+= 3.2.12 = * Add menu shortcut to WooCommerce submenu. Update readme.
+= 3.2.11 = * Compatibility improvements with MySQL <8.0
+= 3.2.9 = * Shipping method setup refinements. Add button for setup when no US-zoned method exists.
 = 3.2.8 = * Compatibility with WC 8.0. Notify admin of shipping exceptions in transit. Do not update last ship_date on purchase of return label. Allow ship_date meta update from reports. Define USPS rate acronyms on rollover.
 = 3.2.6 = * Compatibility with WC 7.8.
 = 3.2.5 = * Bug fixes to tracking fetch inside reports. Improvements to queue color coding.

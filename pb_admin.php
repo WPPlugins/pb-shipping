@@ -560,7 +560,7 @@ function espb_admin() {
         </tr>
         <tr id='pb_shp' <?php if(empty($quote)) echo "style='display:none'"; ?>>
           <td nowrap>Shipping</span></td>
-          <td><a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a New Shipping Method</a> <div style='display:inline;margin:1em'> or use an existing method below.</div></td>
+          <td><a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a New US-Zoned Shipping Method</a> <div style='display:inline;margin:1em'> or use an existing US-zoned method below.</div></td>
         </tr>
         
         <tr>
@@ -583,44 +583,47 @@ function espb_admin() {
               FROM wp_woocommerce_shipping_zones z 
               JOIN wp_woocommerce_shipping_zone_methods m ON m.zone_id=z.zone_id
               LEFT JOIN (
-                  SELECT option_name COLLATE utf8mb4_unicode_ci option_name, option_value meta FROM wp_options
+                  SELECT CAST(option_name AS CHAR) AS option_name, option_value meta
+                  FROM wp_options
                   WHERE option_name LIKE 'woocommerce%settings'
-              )o ON o.option_name=CONCAT(CONCAT(CONCAT(CONCAT('woocommerce_',CAST(m.method_id AS CHAR)),'_'),CAST(m.instance_id AS CHAR)),'_settings')
+              )o ON o.option_name=CONCAT('woocommerce_',CAST(m.method_id AS CHAR),'_',CAST(m.instance_id AS CHAR),'_settings')
               ORDER BY z.zone_order, m.method_order;
             ");
 
             $i=$m_ct=0;
             if(is_array($wc_method)) $m_ct=count($wc_method);
-            if($m_ct>0) while($i<$m_ct) {
-              $wc_method_i=$wc_method[$i];
-              $method_array=get_option("pb_wc_method_$wc_method_i");
-              $carrier_i=$service_i=$formula_i='';
-              if($method_array) {$carrier_i=$method_array[0];$service_i=$method_array[1];$formula_i=$method_array[2];}
-              ?>
-              <div id='wc_method_<?php echo $i;?>'>
-                <select name='wc_method[]'>
-                  <option value='' selected disabled>Choose Method (Required)
-                  <?php echo espb_get_methods($wc_methods,$wc_method_i); ?>
-                </select>
+            if($m_ct>0) {
+              while($i<$m_ct) {
+                $wc_method_i=$wc_method[$i];
+                $method_array=get_option("pb_wc_method_$wc_method_i");
+                $carrier_i=$service_i=$formula_i='';
+                if($method_array) {$carrier_i=$method_array[0];$service_i=$method_array[1];$formula_i=$method_array[2];}
+                ?>
+                <div id='wc_method_<?php echo $i;?>'>
+                  <select name='wc_method[]'>
+                    <option value='' selected disabled>Choose Method (Required)
+                    <?php echo espb_get_methods($wc_methods,$wc_method_i); ?>
+                  </select>
 
-                <select name='carrier[]'>
-                  <option value='' selected disabled>Carrier
-                  <?php echo espb_list_carrier($carrier_i);?>
-                </select>
+                  <select name='carrier[]'>
+                    <option value='' selected disabled>Carrier
+                    <?php echo espb_list_carrier($carrier_i);?>
+                  </select>
 
-                <select name='service[]'>
-                  <option value='' selected disabled>Service
-                  <?php echo espb_list_services($carrier_i,$service_i); ?>
-                </select>
+                  <select name='service[]'>
+                    <option value='' selected disabled>Service
+                    <?php echo espb_list_services($carrier_i,$service_i); ?>
+                  </select>
 
-                <input type='text' name='formula[]' title='[ship_cost], [cart_value], [cart_qty], [cart_oz]' placeholder='Formula (optional)' style='min-width:15em' value='<?php echo $formula_i; ?>'>
+                  <input type='text' name='formula[]' title='[ship_cost], [cart_value], [cart_qty], [cart_oz]' placeholder='Formula (optional)' style='min-width:15em' value='<?php echo $formula_i; ?>'>
 
-                <a href='#!' onclick="pb_add_item('add',this.parentElement,'wc_method');"><span class='dashicons dashicons-insert'></span></a>
-                <a href='#!' onclick="pb_add_item('remove',this.parentElement,'wc_method');" <?php if($i<1) echo "style='display:none'";?>><span class='dashicons dashicons-remove'></span></a>
+                  <a href='#!' onclick="pb_add_item('add',this.parentElement,'wc_method');"><span class='dashicons dashicons-insert'></span></a>
+                  <a href='#!' onclick="pb_add_item('remove',this.parentElement,'wc_method');" <?php if($i<1) echo "style='display:none'";?>><span class='dashicons dashicons-remove'></span></a>
 
-              </div><?php
-              $i++;
-            } ?>
+                </div><?php
+                $i++;
+              }
+            } else echo "<a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a US-Zoned Shipping Method</a>";?>
           </td>
         </tr>
         

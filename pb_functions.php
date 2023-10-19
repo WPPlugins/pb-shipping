@@ -3,16 +3,16 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.8
+Version: 3.2.14
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
-WC requires at least: 5.0
-WC tested up to: 8.0
+WC requires at least: 6.0
+WC tested up to: 8.2
 */
 
-global $espb_version; $espb_version='3.2.8';
+global $espb_version; $espb_version='3.2.14';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -56,6 +56,7 @@ function espb_adminMenu() {
   if(current_user_can('manage_options')) {
     include_once('pb_admin.php');
     add_options_page('Ship Admin - Pitney Bowes','PB Ship Admin','manage_options','pb-admin','espb_admin');
+    add_submenu_page('woocommerce','Ship Admin - Pitney Bowes','PB Ship Admin','manage_options','pb-admin','espb_admin');
   }
   if(current_user_can('edit_shop_orders')) {
     if(espb_is_path('page=pb-ship,page=pb-report,page=pb-queue')) add_action('admin_init','espb_admin_popup');
@@ -158,8 +159,8 @@ function espb_auth($env='sandbox') {
 function espb_call($url,$post_fields,$cache_key='',$env='sandbox',$carrier='') {
   if(empty($url)) return 'error: url missing';
   $result=$env_url=$trxid=$carrier_account_id='';
-  if(!empty($cache_key)) $result=get_transient("pb_{$url}_{$env}_$cache_key");
-  if(!$result) {
+  if(!empty($cache_key) && espb_troubleshoot_mode()<1) $result=get_transient("pb_{$url}_{$env}_$cache_key");
+  if(empty($result)) {
     if($env!='prod') $env_url="-$env";
     $access_token=espb_auth($env);
     if(empty($access_token)) return array("Error Response"=>ucwords($env)." environment not configured.");
@@ -369,9 +370,11 @@ function espb_cart_rate($rates,$package) {
     $length=number_format($width);
     $height=number_format($width/2);
 
-    $box_weight=number_format(($vol*($width/3))*.0625); // Est box weight
+    $area=2*($width*$height+$height*$length+$length*$width);
+    $box_weight=number_format($area*.015); // Est box weight
     if($box_weight<1) $box_weight=1;
     $weight+=$box_weight;
+    $weight=number_format($weight,1);
 
     $adj_ins_value=$cart_total;
     if($cart_total<101) $adj_ins_value=101;
@@ -398,7 +401,7 @@ function espb_cart_rate($rates,$package) {
 
       if(!empty($sel_rate)) {
         if(!empty($formula_i)) $new_rate=pb_cost_formula($formula_i,$sel_rate,$cart_total,$qty,$weight);
-        if(current_user_can('manage_options')) update_option('pb_cart_rate_troubleshoot',"Method:{$rates[$wc_method_i]->cost}, Live:$sel_rate, Formula: $new_rate=$formula_i, $cache_key");
+        if(espb_troubleshoot_mode()>0) update_option('pb_cart_rate_troubleshoot',"Method:{$rates[$wc_method_i]->cost}, Live:$sel_rate, Formula: $new_rate=$formula_i, $cache_key");
         if(!empty($new_rate)) $sel_rate=$new_rate;
         $rates[$wc_method_i]->cost=$sel_rate; 
       }
@@ -408,6 +411,7 @@ function espb_cart_rate($rates,$package) {
   return $rates;
 }
 add_filter('woocommerce_package_rates','espb_cart_rate',10,2);
+add_filter('transient_shipping-transient-version',function($value,$name){return false;},10,2);
 
 
 function pb_cost_formula($formula,$ship_cost,$cart_value,$cart_qty,$cart_oz) {
@@ -435,7 +439,7 @@ function espb_single_rate($carrier,$sel_service,$shipment,$cache_key) {
   $result=espb_call('rates',$shipment,"cart_$cache_key",$env,$carrier);
   
   $error=espb_is_err($result,$shipment);
-  if(!empty($error)) {if(current_user_can('manage_options')) update_option('pb_cart_rate_troubleshoot',"$cache_key: $error"); return;}
+  if(espb_troubleshoot_mode()>0) update_option('pb_single_rate_troubleshoot',"$cache_key: $error");
 
   $list='';
   if($result) foreach($result as $key=>$value) {
@@ -1568,11 +1572,11 @@ function espb_inc_js($parceltype='') { ?>
   </script><?php 
 }
 
-function espb_troubleshoot_mode() {if(current_user_can('manage_options') && espb_is_path('troubleshoot=1')) return 1; else return 0;}
+function espb_troubleshoot_mode() {if(current_user_can('manage_options') && espb_is_path('trb_espb=')) return $_GET['trb_espb']; else return 0;}
 
 
 function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
-  $test=espb_troubleshoot_mode(); //if(current_user_can('administrator')) $test=1; else return;
+  $test=espb_troubleshoot_mode();
   $fetch_freq=get_option('pb_fetch_freq'); if(empty($fetch_freq)) $fetch_freq=0;
   $rpt_id=intval($rpt_id);
   $order_id=intval($order_id);
@@ -1963,3 +1967,11 @@ function espb_unsubscribe_email_updates() {
   }
 }
 add_action('wp_footer','espb_unsubscribe_email_updates');
+
+add_action('wp_footer','espb_troubleshoot_echo');
+function espb_troubleshoot_echo() {
+	if(espb_troubleshoot_mode()>1) {
+		echo get_option('pb_cart_rate_troubleshoot');
+		echo get_option('pb_single_rate_troubleshoot');
+	}
+}
