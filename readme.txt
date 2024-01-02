@@ -4,8 +4,8 @@ Tags: woocommerce, shipping, live rates, pitney bowes, package, postage, ship
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.3
-Stable tag: 3.2.14
+Tested up to: 6.4
+Stable tag: 3.3.0
 
 A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
@@ -30,6 +30,9 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 3.3.0 = * Update for WC unit measure conversions. Compatibility with WC 8.4 and WC HPOS.
+= 3.2.16 = * Updates to available methods in live rate setup.
+= 3.2.15 = * Compatibility with WP 6.4, WC 8.2.
 = 3.2.14 = * Bug fixes to live cart rate and cart caching. Improvements to packing weight est.
 = 3.2.12 = * Add menu shortcut to WooCommerce submenu. Update readme.
 = 3.2.11 = * Compatibility improvements with MySQL <8.0

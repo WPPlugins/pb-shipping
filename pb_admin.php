@@ -560,7 +560,7 @@ function espb_admin() {
         </tr>
         <tr id='pb_shp' <?php if(empty($quote)) echo "style='display:none'"; ?>>
           <td nowrap>Shipping</span></td>
-          <td><a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a New US-Zoned Shipping Method</a> <div style='display:inline;margin:1em'> or use an existing US-zoned method below.</div></td>
+          <td><a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a New US-Zoned Shipping Method</a> <div style='display:inline;margin:1em'> or use an existing US-zoned method below. Unsupported methods may be grayed out.</div></td>
         </tr>
         
         <tr>
@@ -580,12 +580,16 @@ function espb_admin() {
             if($wc_active>0) $wc_methods=espb_r("
               SELECT zone_name zone,method_id,instance_id
               ,IFNULL(meta,'a:1:{s:5:\"title\";s:7:\"Default\";}')meta
+              ,CASE WHEN o.meta IS NULL OR l.location_code!='US' THEN 0 ELSE m.is_enabled END active
               FROM wp_woocommerce_shipping_zones z 
+              JOIN wp_woocommerce_shipping_zone_locations l ON l.zone_id=z.zone_id
               JOIN wp_woocommerce_shipping_zone_methods m ON m.zone_id=z.zone_id
               LEFT JOIN (
-                  SELECT CAST(option_name AS CHAR) AS option_name, option_value meta
-                  FROM wp_options
-                  WHERE option_name LIKE 'woocommerce%settings'
+                SELECT CAST(option_name AS CHAR) AS option_name, option_value meta
+                FROM wp_options
+                WHERE option_name LIKE 'woocommerce%settings'
+                AND LENGTH(option_value)<250
+                AND option_value LIKE '%title%'
               )o ON o.option_name=CONCAT('woocommerce_',CAST(m.method_id AS CHAR),'_',CAST(m.instance_id AS CHAR),'_settings')
               ORDER BY z.zone_order, m.method_order;
             ");

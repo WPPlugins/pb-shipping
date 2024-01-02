@@ -3,16 +3,16 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.14
+Version: 3.2.16
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 6.0
-WC tested up to: 8.2
+WC tested up to: 8.3
 */
 
-global $espb_version; $espb_version='3.2.14';
+global $espb_version; $espb_version='3.2.16';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -311,7 +311,8 @@ function espb_get_methods($methods,$sel_method) {
       $method_id=$m->method_id;
       $method="$method_id:{$m->instance_id}";
       $method_title=unserialize($m->meta)['title'];
-      if($sel_method==$method) $sel='selected'; else $sel='';
+      $sel='';
+      if($sel_method==$method) $sel='selected'; else if($m->active<1) $sel='disabled';
       if($method_title=='Default') $method_title=ucwords(str_replace('_',' ',$method_id));
       $list.="<option $sel value='$method'>$zone - $method_title";
     }

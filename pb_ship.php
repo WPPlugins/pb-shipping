@@ -31,8 +31,10 @@ function espb_ship_order() {
   $submit_type=$adj_ins_value=$rtn=$prv_rtn=0;
   if(!isset($_POST['submit_type']) && !empty(get_post_meta($order_id,'_last_shipped',true))) $wait=espb_fetch_delivery_status(0,$order_id);
   
+  $weight_unit=get_option('woocommerce_weight_unit');
+  $dim_unit=get_option('woocommerce_dimension_unit');
   $order=espb_order_data($order_id);
-    if(!$order) {$order_status=get_post_status($order_id); if(!empty($order_status)) echo "Order status: ".strtoupper($order_status); else echo "Order does not exist."; exit();}
+    if(!$order) {$order_status=get_post_status($order_id); if(!empty($order_status)) echo "Order status: ".strtoupper($order_status); else echo "Order $order_id not found."; exit();}
     $order_type=$order[0]->order_type;
     $shipped=$order[0]->shipped;
     $label_history=$order[0]->label_history;
@@ -74,26 +76,16 @@ function espb_ship_order() {
       $qty=$p->qty;
       $weight+=$p->total_weight;
       $dim=array($p->length,$p->width,$p->height);
-      sort($dim,SORT_NUMERIC);
-      
-      if(!empty($dim[0])) {
-        $iwidth=number_format($dim[0],1);
-        $iheight=number_format($dim[1],1);
-        $ilength=number_format($dim[2],1);
-        $vol+=($ilength*$iwidth*$iheight)*$qty;
-      }
+      $vol+=pb_dim_to_vol($dim,$qty); 
     }
     $width=number_format(sqrt($vol));
     $length=number_format($width);
     $height=number_format($width/2);
-
-    $box_weight=number_format(($vol*($width/3))*.0625); // Est box weight
-    if($box_weight<1) $box_weight=1;
-    $weight+=$box_weight;
+    $weight+=pb_box_weight($vol);
     
     $sys_calc_dim="Sys: $length x $width x $height";
-    $sys_weight=number_format($weight,0,'.','');
-    $sys_calc_weight="Sys: {$sys_weight}oz";
+    $sys_weight=number_format($weight,1,'.','');
+    $sys_calc_weight="Sys: {$sys_weight}";
 
     // Cached DIMs
     if(!empty($cached_dim)) {
@@ -101,11 +93,11 @@ function espb_ship_order() {
       $width=$cached_dim[1];
       $height=$cached_dim[2]; $user_cached_dim="\nUser: $length x $width x $height";
       
-      $user_weight=$cached_dim[3]; $user_cached_weight="\nUser: {$user_weight}oz";
-      if(!isset($_POST['adj_product'])) if(($user_weight-$weight)>($weight*.335) || ($weight>$user_weight && abs($user_weight-$weight)>($weight*.1))) $user_cached_alert="if(confirm('The system weight for combined product is {$sys_weight}oz, vs {$user_weight}oz user input.\\nWould you like to use to system weight?')) {parcel_weight.value='$sys_weight';parcel_weight.onchange();}";
+      $user_weight=$cached_dim[3]; $user_cached_weight="\nUser: {$user_weight}";
+      if(!isset($_POST['adj_product'])) if(($user_weight-$weight)>($weight*.335) || ($weight>$user_weight && abs($user_weight-$weight)>($weight*.1))) $user_cached_alert="if(confirm('The system weight for combined product is {$sys_weight}$weight_unit, vs {$user_weight}$weight_unit user input.\\nWould you like to use to system weight?')) {parcel_weight.value='$sys_weight';parcel_weight.onchange();}";
       $weight=$user_weight;
     }
-    $weight=number_format($weight,0,'.','');
+    $weight=number_format($weight,2,'.','');
 
     // Get User Option Defaults
   if(isset($_POST['return'])) {$rtn=sanitize_text_field($_POST['return']); if($rtn>0) $rtn_cache='_rtn';}
@@ -429,10 +421,10 @@ function espb_ship_order() {
           <div id='sel_services' style='float:right;display:inline-grid;margin:0 1em'></div>
           <input type='hidden' name='services' id='services' value='<?php echo $services;?>'><br>
           <div style='position:absolute;margin:.8em 0 0 .5em;color:var(--txt_hl_clr)'>$</div><input type='number' name='ins_value' style='width:5em' placeholder='Ins' step='.01' value='<?php echo $ins_value;?>'>
-          <input type='number' name='weight' class='short' required pattern='[0-9]{.5,999}' placeholder='Weight' id='parcel_weight' step='1' title='<?php echo $sys_calc_weight.$user_cached_weight;?>' value='<?php echo $weight;?>' onchange="lbs.innerHTML=(parseInt(this.value)/16).toFixed(1);getE('adj_weight').value=1;"> <div style='display:inline-block'>oz (<span id='lbs'><?php echo number_format(($weight/16),1);?></span>lbs)</div><br>
-          <input type='number' name='length' class='short' required pattern='[0-9]{.5,999}' placeholder='L' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $length;?>'  onchange="getE('adj_dim').value=1;">
-          <input type='number' name='width'  class='short' required pattern='[0-9]{.5,999}' placeholder='W'  step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $width;?>'  onchange="getE('adj_dim').value=1;">
-          <input type='number' name='height' class='short' required pattern='[0-9]{.5,999}'  placeholder='H' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $height;?>' onchange="getE('adj_dim').value=1;"> <div style='display:inline-block'>L W H</div>
+          <input type='number' name='weight' class='short' required pattern='[0-9]{.05,999}' placeholder='Weight' id='parcel_weight' step='.05' title='<?php echo $sys_calc_weight.$user_cached_weight;?>' value='<?php echo $weight;?>' onchange="getE('adj_weight').value=1;"> <div style='display:inline-block'><?php echo $weight_unit;?></div><br>
+          <input type='number' name='length' class='short' required pattern='[0-9]{.05,999}' placeholder='L' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $length;?>'  onchange="getE('adj_dim').value=1;">
+          <input type='number' name='width'  class='short' required pattern='[0-9]{.05,999}' placeholder='W'  step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $width;?>'  onchange="getE('adj_dim').value=1;">
+          <input type='number' name='height' class='short' required pattern='[0-9]{.05,999}'  placeholder='H' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $height;?>' onchange="getE('adj_dim').value=1;"> <div style='display:inline-block'>L W H (<?php echo $dim_unit;?>)</div>
           <div onclick="product_list.value=this.innerHTML"><?php echo $product_list;?></div>
         </div>
         

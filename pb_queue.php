@@ -1,7 +1,6 @@
 <?php if(!defined('ABSPATH')) exit;
   
 function espb_queue() {
-  // Check Permissions
   if(!is_user_logged_in()) {header("Location: ".site_url()."/wp-login.php?redirect_to=".urlencode($_SERVER['REQUEST_URI'])); exit();}
   espb_popup_css();
   if(!current_user_can('edit_shop_orders')) {echo 'Insufficient permissions'; exit();}
@@ -69,58 +68,123 @@ function espb_queue() {
   $ship_link="<a class='button' target='_blank' href='!#' style='color:var(--bgd_hl_clr);font-weight:bold;text-decoration:none' onclick=\"this.style.opacity='.3';window.open('{$url}admin.php?page=pb-ship&order_id=[order]$override','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');return false;\">Ship</a>";
   $report=$del_est=$addt_col='';
 
-  if(empty($af_reship_script)) $po=espb_r("
-    SELECT ID, post_type
-    ,CASE 
-      WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 6 DAY,'%y%m%d') THEN .5
-      WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 4 DAY,'%y%m%d') THEN 1
-      WHEN DATE_FORMAT(post_date,'%y%m%d')<DATE_FORMAT(NOW(),'%y%m%d') THEN DATEDIFF(now(),post_date)
-      WHEN DATE_FORMAT(post_date,'%y%m%d %H')<DATE_FORMAT(NOW(),'%y%m%d 12') THEN .5
-      ELSE 0 
-     END cutoff
-    ,DATE_FORMAT(post_date,'%b %e, %Y<br>%r')order_date
-    ,GROUP_CONCAT(DISTINCT item SEPARATOR '<br>')items
-    ,method
-    ,delivery_est
-    ,reship
-    ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
-    FROM (
-        SELECT o.ID, post_type
-        ,o.post_date -- IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_paid_date' LIMIT 1),o.post_date)post_date
-        ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=COALESCE(NULLIF(op.$product_id,0),ip.$product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
-        ,o2.reship
-        ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
-        ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
-        ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=o.ID LIMIT 1)delivery_est
-        FROM wp_posts o 
-        JOIN (
-          SELECT o.ID, 0 reship
-          FROM wp_posts o
-          LEFT JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_wc_shipment_tracking_items' AND LENGTH(s.meta_value)>10
-          WHERE o.post_type in ('shop_order','import_order')
-          -- AND o.ID>267045
-          AND o.post_status='wc-processing' AND s.meta_value IS NULL
+  if(empty($af_reship_script)) {
+  
+    if(espb_is_hpos()>0) $po=espb_r("
+      SELECT ID, post_type
+      ,CASE 
+        WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 6 DAY,'%y%m%d') THEN .5
+        WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 4 DAY,'%y%m%d') THEN 1
+        WHEN DATE_FORMAT(post_date,'%y%m%d')<DATE_FORMAT(NOW(),'%y%m%d') THEN DATEDIFF(now(),post_date)
+        WHEN DATE_FORMAT(post_date,'%y%m%d %H')<DATE_FORMAT(NOW(),'%y%m%d 12') THEN .5
+        ELSE 0 
+       END cutoff
+      ,DATE_FORMAT(post_date,'%b %e, %Y<br>%r')order_date
+      ,GROUP_CONCAT(DISTINCT item SEPARATOR '<br>')items
+      ,method
+      ,delivery_est
+      ,reship
+      ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
+      FROM (
+          SELECT o.ID, o2.post_type
+          ,o.post_date
+          ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=COALESCE(NULLIF(op.$product_id,0),ip.$product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
+          ,o2.reship
+          ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
+          ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
+          ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=o.ID LIMIT 1)delivery_est
+          FROM wp_posts o 
+          JOIN (
+            SELECT o.ID, 'shop_order' post_type, 0 reship
+            FROM wp_wc_orders o
+            LEFT JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_wc_shipment_tracking_items' AND LENGTH(s.meta_value)>10
+            WHERE o.status='wc-processing' AND s.meta_value IS NULL
 
-          UNION
-          SELECT o.ID, rs.meta_value reship
-          FROM wp_posts o
-          JOIN wp_postmeta rs ON rs.post_id=o.ID AND rs.meta_key='_pb_queue_reship'
-          WHERE o.post_type in ('shop_order','import_order')
-        )o2 ON o2.ID=o.ID
-        LEFT JOIN wp_wc_order_product_lookup op ON op.order_id=o.ID
-        LEFT JOIN $import_order ip ON ip.order_id=o.ID
-        GROUP BY o.ID,op.$product_id,ip.$product_id
-    )i
-    GROUP BY ID
-    ORDER BY CASE WHEN '$product_id'='variation_id' THEN item ELSE '' END,
-     cutoff DESC
-    ,POSITION('Corporate'IN method)DESC
-    ,POSITION('Wholesale'IN method)DESC
-    ,POSITION('Ins'IN method) DESC
-    ,reship
-    ,POSITION('Priority'IN method) DESC
-    ,DATE_FORMAT(post_date,'%y%m%d%H%i%s')
-  ");
+            UNION
+            SELECT o.ID, 'shop_order' post_type, rs.meta_value reship
+            FROM wp_wc_orders o
+            JOIN wp_postmeta rs ON rs.post_id=o.ID AND rs.meta_key='_pb_queue_reship'
+
+            UNION
+            SELECT o.ID, post_type, 0 reship
+            FROM wp_posts o
+            LEFT JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_wc_shipment_tracking_items' AND LENGTH(s.meta_value)>10
+            WHERE o.post_type='import_order'
+            AND o.post_status='wc-processing' AND s.meta_value IS NULL
+
+            UNION
+            SELECT o.ID, post_type, rs.meta_value reship
+            FROM wp_posts o
+            JOIN wp_postmeta rs ON rs.post_id=o.ID AND rs.meta_key='_pb_queue_reship'
+            WHERE o.post_type='import_order'
+          )o2 ON o2.ID=o.ID
+          LEFT JOIN wp_wc_order_product_lookup op ON op.order_id=o.ID
+          LEFT JOIN $import_order ip ON ip.order_id=o.ID
+          GROUP BY o.ID,op.$product_id,ip.$product_id
+      )i
+      GROUP BY ID
+      ORDER BY CASE WHEN '$product_id'='variation_id' THEN item ELSE '' END,
+       cutoff DESC
+      ,POSITION('Corporate'IN method)DESC
+      ,POSITION('Wholesale'IN method)DESC
+      ,POSITION('Ins'IN method) DESC
+      ,reship
+      ,POSITION('Priority'IN method) DESC
+      ,DATE_FORMAT(order_date,'%y%m%d%H%i%s')
+    ");
+    
+    else $po=espb_r("
+      SELECT ID, post_type
+      ,CASE 
+        WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 6 DAY,'%y%m%d') THEN .5
+        WHEN DATE_FORMAT(delivery_est,'%y%m%d')>DATE_FORMAT(NOW()+INTERVAL 4 DAY,'%y%m%d') THEN 1
+        WHEN DATE_FORMAT(post_date,'%y%m%d')<DATE_FORMAT(NOW(),'%y%m%d') THEN DATEDIFF(now(),post_date)
+        WHEN DATE_FORMAT(post_date,'%y%m%d %H')<DATE_FORMAT(NOW(),'%y%m%d 12') THEN .5
+        ELSE 0 
+       END cutoff
+      ,DATE_FORMAT(post_date,'%b %e, %Y<br>%r')order_date
+      ,GROUP_CONCAT(DISTINCT item SEPARATOR '<br>')items
+      ,method
+      ,delivery_est
+      ,reship
+      ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
+      FROM (
+          SELECT o.ID, post_type
+          ,o.post_date
+          ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=COALESCE(NULLIF(op.$product_id,0),ip.$product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
+          ,o2.reship
+          ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
+          ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
+          ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=o.ID LIMIT 1)delivery_est
+          FROM wp_posts o 
+          JOIN (
+            SELECT o.ID, 0 reship
+            FROM wp_posts o
+            LEFT JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_wc_shipment_tracking_items' AND LENGTH(s.meta_value)>10
+            WHERE o.post_type in ('shop_order','import_order')
+            AND o.post_status='wc-processing' AND s.meta_value IS NULL
+
+            UNION
+            SELECT o.ID, rs.meta_value reship
+            FROM wp_posts o
+            JOIN wp_postmeta rs ON rs.post_id=o.ID AND rs.meta_key='_pb_queue_reship'
+            WHERE o.post_type in ('shop_order','import_order')
+          )o2 ON o2.ID=o.ID
+          LEFT JOIN wp_wc_order_product_lookup op ON op.order_id=o.ID
+          LEFT JOIN $import_order ip ON ip.order_id=o.ID
+          GROUP BY o.ID,op.$product_id,ip.$product_id
+      )i
+      GROUP BY ID
+      ORDER BY CASE WHEN '$product_id'='variation_id' THEN item ELSE '' END,
+       cutoff DESC
+      ,POSITION('Corporate'IN method)DESC
+      ,POSITION('Wholesale'IN method)DESC
+      ,POSITION('Ins'IN method) DESC
+      ,reship
+      ,POSITION('Priority'IN method) DESC
+      ,DATE_FORMAT(post_date,'%y%m%d%H%i%s')
+    ");
+  }
 
   $unshipped=$reships=0;
   if(isset($po)) if($po) if($po[0]->ID>0) {
