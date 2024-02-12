@@ -3,16 +3,16 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 3.2.16
+Version: 4.0.0
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 6.0
-WC tested up to: 8.3
+WC tested up to: 8.5
 */
 
-global $espb_version; $espb_version='3.2.16';
+global $espb_version; $espb_version='4.0.0';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -135,8 +135,12 @@ function espb_r($q,$t=NULL) {
   if($r) return $r;
 }
 
+add_action('before_woocommerce_init',function() {
+	if(class_exists(\Automattic\WooCommerce\Utilities\FeaturesUtil::class )) {\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility('custom_order_tables',__FILE__,true);}
+});
+
 function espb_auth($env='sandbox') {
-  if($env=='prod') {$env='production';$env_url='';} else {$env='sandbox';$env_url="-$env";}
+  if($env=='prod' && !empty(get_option('pb_production_key'))) {$env='production';$env_url='';} else {$env='sandbox';$env_url="-$env";}
   $result=get_transient("pb_{$env}_auth");
   if(empty($result)) {
     $key=get_option("pb_{$env}_key");
@@ -250,7 +254,7 @@ function espb_list_services($carrier,$sel_service,$induction_zip='') {
   $facility=get_option("pb_origin_facility"); if(empty($facility)) $facility=0;
   $fromAddress=espb_create_obj_fromAddress($facility);
   $toAddress=espb_create_obj_toAddress('123 Main St','','Houston','TX','77002','US','',"Test User",'713-123-0000',get_option('admin_email'));
-  $parcel=espb_create_obj_parcel('15',8,5,4,'',9);
+  $parcel=espb_create_obj_parcel_quote('15',8,5,4,'',9);
   if($carrier!='USPS') $parcelType='PKG'; else $parcelType='';
   //$rates=espb_create_obj_rates($carrier,$sel_service,$parcelType);
   
@@ -287,7 +291,7 @@ function espb_list_services($carrier,$sel_service,$induction_zip='') {
 
   $list='';
   if($result) foreach($result as $key=>$value) {
-    $parcelType='';
+    $parcelType=$retail='';
     if($key=='rates') {
       foreach($value as $k=>$v) {
         foreach($v as $n=>$d) if(!is_array($d)) {
@@ -295,6 +299,8 @@ function espb_list_services($carrier,$sel_service,$induction_zip='') {
           ${$n}=$d;
         }
         if(empty($parcelType) && $carrier!='USPS') $parcelType='PKG';
+        if(!empty($retail) && $retail=="$serviceId-$parcelType") continue;
+        $retail="$serviceId-$parcelType";
         if($sel_service=="$serviceId-$parcelType") $sel='selected'; else $sel='';
         $list.="<option $sel value='$serviceId-$parcelType'>$serviceId-$parcelType* ($$totalCarrierCharge)";
       }
@@ -325,7 +331,7 @@ function espb_cart_rate($rates,$package) {
   $restrict_user=get_option('pb_restrict');
   if(!empty($restrict_user) && espb_usermeta(0,'ID')!=$restrict_user) return $rates;
   $wc_method=get_option('pb_wc_method');
-  
+
   $i=$m_ct=$new_rate=0;
   if(is_array($wc_method)) $m_ct=count($wc_method);
   if($m_ct>0) {
@@ -354,28 +360,18 @@ function espb_cart_rate($rates,$package) {
     $cart_total=$woocommerce->cart->subtotal;
     $weight=$cart->cart_contents_weight;
     $length=$width=$height=$vol=.1;
+    
     foreach($cart->cart_contents as $cart_item) {
       $p=$cart_item['data'];
       $qty=$cart_item['quantity'];
       $dim=array($p->get_length(),$p->get_width(),$p->get_height());
-      sort($dim,SORT_NUMERIC);
-      
-      if(!empty($dim[0])) {
-        $iwidth=number_format($dim[0],1);
-        $iheight=number_format($dim[1],1);
-        $ilength=number_format($dim[2],1);
-        $vol+=($ilength*$iwidth*$iheight)*$qty;
-      }
+      $vol+=pb_dim_to_vol($dim,$qty); 
     }
     $width=number_format(sqrt($vol));
     $length=number_format($width);
     $height=number_format($width/2);
-
-    $area=2*($width*$height+$height*$length+$length*$width);
-    $box_weight=number_format($area*.015); // Est box weight
-    if($box_weight<1) $box_weight=1;
-    $weight+=$box_weight;
-    $weight=number_format($weight,1);
+    $weight+=pb_box_weight($vol);
+    $weight=number_format($weight,2);
 
     $adj_ins_value=$cart_total;
     if($cart_total<101) $adj_ins_value=101;
@@ -386,14 +382,16 @@ function espb_cart_rate($rates,$package) {
       $wc_method_i=$wc_method[$i];
       if(!isset($rates[$wc_method_i])) {$i++;continue;}
 
-      $method_array=get_option("pb_wc_method_$wc_method_i");
-      $carrier_i=$method_array[0];
-      $service_i=$method_array[1];
-      if(isset($method_array[2])) $formula_i=$method_array[2]; else $formula_i='';
+      $m_array=get_option("pb_wc_method_$wc_method_i");
+      $carrier_i=pb_array_idx($m_array,0);
+      $service_i=pb_array_idx($m_array,1);
+      if(isset($m_array[2])) $formula_i=$m_array[2]; else $formula_i='';
+      if(isset($m_array[3])) $cart_apply_i=$m_array[3]; else $cart_apply_i=0;
       $service_array=explode('-',$service_i);
-      $sel_service=$service_array[0];
-      $sel_parcel=$service_array[1];
+      $sel_service=pb_array_idx($service_array,0);
+      $sel_parcel=pb_array_idx($service_array,1);
       if($carrier_i=='USPS' && ($sel_service=='FCM'||$sel_service=='PM')) $services='DelCon,'; else $services='';
+      if($cart_apply_i>0 && empty($city) && empty($zip)) $shipment->toAddress=$fromAddress;
 
       $rate=espb_create_obj_rates($carrier_i,$sel_service,$sel_parcel,$services,$adj_ins_value);
       $shipment->rates=[$rate];
@@ -414,6 +412,25 @@ function espb_cart_rate($rates,$package) {
 add_filter('woocommerce_package_rates','espb_cart_rate',10,2);
 add_filter('transient_shipping-transient-version',function($value,$name){return false;},10,2);
 
+function pb_array_idx($array,$index,$default='') {
+  return isset($array[$index])?$array[$index]:$default;
+}
+
+function pb_box_weight($vol) {
+  if($vol>0) return number_format($vol*.0025,2);
+  return 0;
+}
+
+function pb_dim_to_vol($dim,$qty) {
+  sort($dim,SORT_NUMERIC);
+  if(!empty($dim[0])) {
+    $iwidth=number_format($dim[0],1);
+    $iheight=number_format($dim[1],1);
+    $ilength=number_format($dim[2],1);
+    $vol=($ilength*$iwidth*$iheight)*$qty;
+    return $vol;
+  }
+}
 
 function pb_cost_formula($formula,$ship_cost,$cart_value,$cart_qty,$cart_oz) {
   if(empty($formula)) return;
@@ -514,6 +531,29 @@ function espb_create_obj_toAddress($a1,$a2,$cy,$st,$zp,$cr,$cm,$s2,$ph,$em) {
 function espb_create_obj_parcel($wt,$l,$w,$h,$s,$i) {
   $p=new stdClass();
   $p->weight=new stdClass();
+  $p->dimension=new stdClass();
+  
+  $weight_unit=get_option('woocommerce_weight_unit');
+  $p->weight->weight=($weight_unit!=='oz') ? number_format(wc_get_weight($wt,'oz',$weight_unit),2,'.',''):number_format($wt,2,'.','');
+  $p->weight->unitOfMeasurement='OZ';
+
+  $dim_unit=get_option('woocommerce_dimension_unit');
+  $p->dimension->length=($dim_unit!=='in') ? max(1,intval(wc_get_dimension($l,'in',$dim_unit))):max(1,intval($l));
+  $p->dimension->width=($dim_unit!=='in') ? max(1,intval(wc_get_dimension($w,'in',$dim_unit))):max(1,intval($w));
+  $p->dimension->height=($dim_unit!=='in') ? max(1,intval(wc_get_dimension($h,'in',$dim_unit))):max(1,intval($h));
+  $p->dimension->unitOfMeasurement='IN';
+
+  if(stripos($s,'Ins,')!==false) {
+    $p->valueOfGoods=number_format($i,wc_get_price_decimals());
+    $p->currencyCode='USD';
+  }
+  return $p;
+}
+
+
+function espb_create_obj_parcel_quote($wt,$l,$w,$h,$s,$i) {
+  $p=new stdClass();
+  $p->weight=new stdClass();
   $p->weight->weight=$wt;
   $p->weight->unitOfMeasurement='OZ';
   $p->dimension=new stdClass();
@@ -565,14 +605,18 @@ function espb_checkConfig() {
 add_action('admin_init','espb_checkConfig');
 
 
-if(espb_is_path('/post.php?post=,/edit.php?post_type=shop_order')) {
+if(espb_is_path('admin.php?page=wc-orders,edit.php?post_type=shop_order,post.php?post')) {
   function espb_ship_button() {
     if(!current_user_can('edit_shop_orders')) return;
     $restrict_user=get_option('pb_restrict');
     if(!empty($restrict_user) && espb_usermeta(0,'ID')!=$restrict_user) return;
-    if(isset($_GET['post'])) {
-      $post_id=intval($_GET['post']);
-      $post_type=get_post($_GET['post'])->post_type;
+    if(isset($_GET['post']) || espb_is_path('page=wc-orders&action=edit&id')) {
+      $post_id=$post_type='';
+      if(isset($_GET['post'])) {
+        $post_id=intval($_GET['post']);
+        $post_type=get_post($_GET['post'])->post_type;
+      }
+      if(empty($post_id) && isset($_GET['id'])) {$post_id=intval($_GET['id']); $post_type='shop_order';}
       if($post_type=='shop_order') {
       ?>
       <script type='text/javascript'>
@@ -589,6 +633,7 @@ if(espb_is_path('/post.php?post=,/edit.php?post_type=shop_order')) {
       </script><?php 
     }} else {
       if(isset($_GET['post_type'])) $post_type=$_GET['post_type'];
+      elseif(espb_is_path('admin.php?page=wc-orders')) $post_type='shop_order';
       if($post_type=='shop_order') {
         ?>
         <style>.pbship,.pbtrack{padding:0 .5em;color:#0173aa;margin-left:.5em;background:transparent;border:1px solid #ccc}.pbtrack{border:none}</style>
@@ -638,19 +683,80 @@ function espb_store_data() {
   if($store) return $store;
 }
 
+function espb_is_hpos() {
+  if(class_exists('Automattic\WooCommerce\Utilities\OrderUtil')) {
+    $orderUtil = new \Automattic\WooCommerce\Utilities\OrderUtil();
+    if($orderUtil->custom_orders_table_usage_is_enabled()) return 1;
+    else return 0;
+  } else return 0;
+}
+
 function espb_order_data($order_id) {
   if(!$order_id>0) return;
+  $hpos=0;
   $post_type=get_post_type($order_id);
+  $product_lookup='wp_wc_order_product_lookup';
   if($post_type=='import_order') $product_lookup='wp_import_order_product_lookup';
-  else $product_lookup='wp_wc_order_product_lookup';
+  $weight_unit=get_option('woocommerce_weight_unit');
   
-  $order=espb_r("
+  if($post_type='shop_order' && espb_is_hpos()>0)
+    $order=espb_r("
+      SELECT o.ID order_id
+      ,'shop_order'as order_type
+      ,(SELECT DATE_FORMAT(meta_value,'%b %e, %Y %r') FROM wp_postmeta WHERE post_id=o.ID AND meta_key IN ('_last_shipped') ORDER BY 1 DESC LIMIT 1)shipped
+      ,(SELECT GROUP_CONCAT(DISTINCT REPLACE(meta_key,'_pb_label_meta_','')) FROM wp_postmeta WHERE post_id=o.ID AND meta_key LIKE '_pb_label_meta_%' AND LENGTH(meta_value)>6)label_history
+      ,LEFT(o.date_created_gmt,10)date_created
+      ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'$weight_unit','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title) SEPARATOR ';'),';','')product_list
+      ,GROUP_CONCAT(DISTINCT CONCAT(IFNULL(NULLIF(po.variation_id,0),po.product_id),'x',po.product_qty+IFNULL(pr.product_qty,0)))variation_cache
+      ,GROUP_CONCAT(CONCAT(po.product_id,'x',po.product_qty+IFNULL(pr.product_qty,0)))product_cache
+      ,total_amount total
+      ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
+      ,(SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_wc_method_id' LIMIT 1)method_id
+      ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='ship_cost' LIMIT 1),(SELECT im.meta_value FROM wp_woocommerce_order_items i JOIN wp_woocommerce_order_itemmeta im ON im.order_item_id=i.order_item_id WHERE i.order_id=o.ID AND i.order_item_type='shipping' AND im.meta_key='cost' LIMIT 1))method_cost
+      ,TRIM(CONCAT(IFNULL(CONCAT(a.first_name,' '),''),IFNULL(a.last_name,'')))shipto
+      ,a.company
+      ,a.address_1 address1
+      ,a.address_2 address2
+      ,a.city
+      ,a.state
+      ,a.postcode zip
+      ,a.country
+      ,billing_email email
+      ,(SELECT meta_value FROM wp_wc_orders_meta WHERE order_id=o.ID AND meta_key='_billing_phone' LIMIT 1)phone
+      ,(SELECT CONCAT(IFNULL(GROUP_CONCAT(CONCAT(DATE_FORMAT(comment_date,'%b %e, %Y %r'),' ',comment_author,': ','<b>',comment_content,'</b>') ORDER BY comment_ID DESC SEPARATOR '|'),''),IFNULL(CONCAT(DATE_FORMAT(o.date_created_gmt,'%b %e, %Y %r'),' Customer: ','<b>',NULLIF(o.customer_note,'')),''),'</b>') FROM wp_comments WHERE comment_post_id=o.ID AND comment_type='order_note' AND comment_author!='WooCommerce' ORDER BY comment_ID DESC LIMIT 3) comments
+      FROM wp_wc_orders o
+      LEFT JOIN wp_wc_order_addresses a ON a.order_id=o.ID AND a.address_type='shipping'
+      JOIN wp_wc_order_product_lookup po ON po.order_id=o.ID
+      LEFT JOIN (
+        SELECT r.post_parent order_id
+        ,IFNULL(NULLIF(rp.variation_id,0),rp.product_id)variation_id
+        ,rp.product_qty
+        FROM wp_posts r
+        JOIN wp_wc_order_product_lookup rp ON rp.order_id=r.ID
+        WHERE r.post_parent=$order_id AND r.post_type='shop_order_refund'
+      )pr ON pr.order_id=o.ID AND pr.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
+      LEFT JOIN (
+        SELECT IFNULL(NULLIF(po.variation_id,0),po.product_id) product_id
+        ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_weight'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_weight'))weight
+        ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_length'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_length'))length
+        ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_width'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_width'))width
+        ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_height'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_height'))height
+        FROM wp_wc_order_product_lookup po
+        WHERE po.order_id=2985
+      )a ON a.product_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
+      LEFT JOIN wp_posts p ON p.ID=IFNULL(NULLIF(po.variation_id,0),po.product_id)
+      WHERE o.status IN ('wc-processing','wc-completed')
+      AND o.ID=$order_id
+      GROUP BY o.ID;
+    ");
+  
+  else $order=espb_r("
     SELECT o.ID order_id
     ,'$post_type'as order_type
     ,(SELECT DATE_FORMAT(meta_value,'%b %e, %Y %r') FROM wp_postmeta WHERE post_id=o.ID AND meta_key IN ('_last_shipped') ORDER BY 1 DESC LIMIT 1)shipped
     ,(SELECT GROUP_CONCAT(DISTINCT REPLACE(meta_key,'_pb_label_meta_','')) FROM wp_postmeta WHERE post_id=o.ID AND meta_key LIKE '_pb_label_meta_%' AND LENGTH(meta_value)>6)label_history
     ,LEFT(o.post_date,10)date_created
-    ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'oz','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,CASE WHEN p.post_parent>0 AND p.post_title NOT LIKE CONCAT('%',RIGHT(p.post_excerpt,LOCATE(':',REVERSE(p.post_excerpt))-1)) THEN IFNULL(CONCAT('<br>',p.post_excerpt),'') ELSE '' END) SEPARATOR ';'),';','')product_list
+    ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'$weight_unit','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,CASE WHEN p.post_parent>0 AND p.post_title NOT LIKE CONCAT('%',RIGHT(p.post_excerpt,LOCATE(':',REVERSE(p.post_excerpt))-1)) THEN IFNULL(CONCAT('<br>',p.post_excerpt),'') ELSE '' END) SEPARATOR ';'),';','')product_list
     ,GROUP_CONCAT(DISTINCT CONCAT(IFNULL(NULLIF(po.variation_id,0),po.product_id),'x',po.product_qty+IFNULL(pr.product_qty,0)))variation_cache
     ,GROUP_CONCAT(CONCAT(po.product_id,'x',po.product_qty+IFNULL(pr.product_qty,0)))product_cache
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_order_total' LIMIT 1)total
@@ -704,7 +810,7 @@ function espb_product_data($order_id) {
   else $product_lookup='wp_wc_order_product_lookup';
 
   $products=espb_r("
-    SELECT *,CEILING((qty*weight)) total_weight
+    SELECT *,(qty*weight) total_weight
     FROM (
       SELECT po.variation_id
       ,po.product_id
@@ -833,10 +939,10 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
         }
 
         if($serviceid==$r_serviceid && ($parceltype==$r_parceltype || empty($parceltype)) && empty($class)) {
-          $sel_rate="<div class='rate selected' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');getE('charge').value='$charge';\">$rate$switch_opt</div>";
+          $sel_rate="<div class='rate selected' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');pb_getE('charge').value='$charge';\">$rate$switch_opt</div>";
           $sel_charge=$charge;
           $parceltype=$r_parceltype;
-        } else $rates.="<div class='rate' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');getE('charge').value='$charge';\">$rate</div>";
+        } else $rates.="<div class='rate' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');pb_getE('charge').value='$charge';\">$rate</div>";
         $rate='';
       }
     }
@@ -961,6 +1067,7 @@ function espb_reprint_label($order_id,$tracking_number) {
 function espb_reprint_slip($order_id,$tracking_number,$method,$user_id) {
   global $new_pb_label_meta,$parcelTrackingNumber;
   $slip=$weight=$tmp='';
+  $weight_unit=get_option('woocommerce_weight_unit');
   $uid=$user_id;
   if(empty($new_pb_label_meta)) $label=get_post_meta($order_id,"_pb_label_meta_$tracking_number",true); else $label=$new_pb_label_meta;
   if(empty($tracking_number)) $tracking_number=$parcelTrackingNumber;
@@ -980,19 +1087,17 @@ function espb_reprint_slip($order_id,$tracking_number,$method,$user_id) {
       update_post_meta($order_id,"_pb_label_meta_$tracking_number",$label);
     }
     $weight=$label['oz'];
-    $weight_lbs=number_format(($weight/16),1);
     $dim=str_replace('x',' x ',$label['dim']);
     $svc=$label['sps'];
     $uid=$label['uid'];
     $method="<br>Method: $method<br>";
   } else {
     global $weight,$length,$width,$height;
-    $weight_lbs=number_format(($weight/16),1);
     $dim="$length x $width x $height";
   }
   
   $slip.="
-  <div class='label_meta'>Weight: {$weight}oz ({$weight_lbs}lbs)<br>
+  <div class='label_meta'>Weight: {$weight}$weight_unit<br>
   Dimension: $dim(in)";
   if(!empty($svc)) $slip.="<br>Special Service: $svc";
   $slip.="<br>Printed: <span id='render_time'></span></div>";
@@ -1032,6 +1137,7 @@ function espb_track_url($carrier,$tracking) {
 
 function espb_label_history($order_id,$label_history) {
   $label_h=$label_i='';
+  $weight_unit=get_option('woocommerce_weight_unit');
   if(!empty($label_history)) $label_history=explode(',',$label_history);
   foreach($label_history as $v) {
     $tracking_number=$v;
@@ -1042,7 +1148,6 @@ function espb_label_history($order_id,$label_history) {
       $parcelType=$old_label[2];
       $serviceId=$old_label[3];
       $weight=$old_label['oz'];
-      $weight_lbs=number_format(($weight/16),1);
       $dim=$old_label['dim'];
       $ship_dt=$old_label['dt'];
       $totalCarrierCharge=$old_label['tot'];
@@ -1050,12 +1155,12 @@ function espb_label_history($order_id,$label_history) {
       $ship_dt=date('M, j Y G:i:s',$ship_dt);
       $track_url=espb_track_url($carrier,$tracking_number);
       if(stripos($status,'delivered')===false && stripos($status,'cancel')===false && !isset($_POST['submit_type'])) $status=espb_track_status($order_id,$carrier,$tracking_number);
-      $label_i="<a target='_blank' title='$dim\n{$weight}oz ({$weight_lbs}lbs)\n$$totalCarrierCharge\n$status' href='$track_url'>$tracking_number</a>";
+      $label_i="<a target='_blank' title='$dim\n{$weight}$weight_unit\n$$totalCarrierCharge\n$status' href='$track_url'>$tracking_number</a>";
       $label_i="<b>$carrier<br>$parcelType, $serviceId</b><br>{$label_i}$ship_dt";
       if(stripos($status,'cancel')===false)
         $label_i.="
-        <input type='button' value='Reprint' onclick=\"tracking_number.value='$tracking_number';submit_type.value=2;pb_load_animation();getE('pb_ship').submit();\">
-        <input type='button' value='Cancel' onclick=\"if(!confirm('Are you sure you want to cancel this label? This action cannot be undone.'))return false;tracking_number.value='$tracking_number';submit_type.value=3;pb_load_animation();getE('pb_ship').submit();\">";
+        <input type='button' value='Reprint' onclick=\"tracking_number.value='$tracking_number';submit_type.value=2;pb_load_animation();pb_getE('pb_ship').submit();\">
+        <input type='button' value='Cancel' onclick=\"if(!confirm('Are you sure you want to cancel this label? This action cannot be undone.'))return false;tracking_number.value='$tracking_number';submit_type.value=3;pb_load_animation();pb_getE('pb_ship').submit();\">";
       else $label_i.="<input type='button' value='Cancelled' style='opacity:.5;pointer-events:none'>";
     } else { // Shipped without plugin
       $ship_dt=date('M, j Y',$ship_dt);
@@ -1190,7 +1295,7 @@ function espb_report_history($report_id=0) {
   $hist=espb_r("
     SELECT ID,post_date,post_type,post_status,post_title,post_content,guid
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='items')items
-    ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='lbs')lbs
+    ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='wt'),0)wt
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='cost')cost
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=p.ID AND meta_key='deleted')deleted
     ,(COALESCE(CONCAT((SELECT meta_value FROM wp_usermeta WHERE user_id=p.post_author AND meta_key='first_name' AND LENGTH(meta_value)>0),(SELECT CONCAT(' ',LEFT(meta_value,1)) FROM wp_usermeta WHERE user_id=p.post_author AND meta_key='last_name' AND LENGTH(meta_value)>0)),(SELECT meta_value FROM wp_usermeta WHERE user_id=p.post_author AND meta_key='nickname' AND LENGTH(meta_value)>0),(SELECT display_name FROM wp_users WHERE ID=p.post_author),'[wp user deleted]'))user
@@ -1200,6 +1305,7 @@ function espb_report_history($report_id=0) {
     ORDER BY post_date DESC;
   ");
   if($hist) {
+    $weight_unit=get_option('woocommerce_weight_unit');
     foreach($hist as $h) {
       $rpt_id=$h->ID;
       $rpt_guid=$h->guid;
@@ -1208,7 +1314,7 @@ function espb_report_history($report_id=0) {
       $rpt_status=$h->post_status;
       $rpt_title=ucwords($h->post_title);
       $items=$h->items;
-      $lbs=str_replace(',','',$h->lbs);
+      $wt=str_replace(',','',$h->wt);
       $cost=str_replace(',','',$h->cost);
       $deleted=$h->deleted;
       $rpt_user=ucwords($h->user);
@@ -1232,14 +1338,15 @@ function espb_report_history($report_id=0) {
 
       if($last_date!=substr($rpt_date,0,10)) if(empty($class)) $class="class='even'"; else $class='';
       $last_date=substr($rpt_date,0,10);
-      $avg_cost=$avg_lbs='';
-      if($items>0) {
-        $avg_cost=number_format(($cost/$items),2);
-        $avg_lbs=number_format(($lbs/$items),2);
-      }
+      $avg_cost=$avg_wt='';
+      if($items>0) $avg_cost=number_format(($cost/$items),2);
       $cost=number_format($cost,2);
-      $lbs=number_format($lbs,2);
-      $history.="<tr $class title='Report ID $rpt_id' $list_items_row><td>$rpt_date</td><td>$rpt_title</td><td>$$cost<br>{$lbs}lbs</td><td>$$avg_cost<br>{$avg_lbs}lbs</td><td>$rpt_user</td><td nowrap>$list_items $view_label</td></tr>";
+      $wt=number_format($wt,2);
+      if($wt>0) {
+        $tot_wt="<br>{$wt}$weight_unit"; 
+        $avg_wt="<br>".number_format(($wt/$items),2).$weight_unit;
+      } else $tot_wt=$avg_wt='';
+      $history.="<tr $class title='Report ID $rpt_id' $list_items_row><td>$rpt_date</td><td>$rpt_title</td><td>$$cost{$tot_wt}</td><td>$$avg_cost{$avg_wt}</td><td>$rpt_user</td><td nowrap>$list_items $view_label</td></tr>";
     }
     $history="
     <div style='max-height:30em;overflow:auto'>
@@ -1450,15 +1557,16 @@ function espb_inc_js($parceltype='') { ?>
     function open_pb_report() {window.open('<?php echo admin_url('admin.php?page=pb-reports');?>','Shipping Report','width=900,height=1005,resizable=yes,scrollbars=yes');}
     function open_wc_order(order_id,order_type) {
       if(order_type.includes('import')) window.open('/wp-admin/options-general.php?page=amz_admin&tab=orders&order_id='+order_id+'','Order','width=850,height=1005,resizable=yes,scrollbars=yes');
+      else if('<?php echo espb_is_hpos();?>'>0) window.open('/wp-admin/admin.php?page=wc-orders&action=edit&id='+order_id+'','Order','width=850,height=1005,resizable=yes,scrollbars=yes');
       else window.open('/wp-admin/post.php?post='+order_id+'&action=edit','Order','width=850,height=1005,resizable=yes,scrollbars=yes');
     }
 
     function pb_load_animation() {
       window.scrollTo(0,0);
-      if(getE('status')) getE('status').classList.add('fadeout');
+      if(pb_getE('status')) pb_getE('status').classList.add('fadeout');
       var pb_page;
-      if(getE('pb_ship')||getE('pb_report')) {
-        if(getE('pb_ship')) pb_page=pb_ship; else pb_page=pb_report;
+      if(pb_getE('pb_ship')||pb_getE('pb_report')) {
+        if(pb_getE('pb_ship')) pb_page=pb_ship; else pb_page=pb_report;
         pb_page.style.pointerEvents='none';
         pb_page.style.opacity='.2';
       }
@@ -1473,30 +1581,30 @@ function espb_inc_js($parceltype='') { ?>
     }
 
     function update_service(el){
-      setTimeout(function(){document.getElementById('serviceid').value=el.options[el.selectedIndex].value;},500);
+      setTimeout(function(){pb_getE('serviceid').value=el.options[el.selectedIndex].value;},500);
     }
     
     function select_div(thisid,classname,target,sel) {
-      getE(target).value=sel;
-      var divs=getEC(classname);
+      pb_getE(target).value=sel;
+      var divs=pb_getEC(classname);
       if(divs) for(i=0; i<divs.length; i++) {
         divs[i].classList.remove('selected');
       }
-      getE(thisid).classList.add('selected');
+      pb_getE(thisid).classList.add('selected');
     }
 
-    function getEC(className){
+    function pb_getEC(className){
       if(!document.getElementsByClassName(className)) return false;
       else return document.getElementsByClassName(className);
     }
 
-    function getE(id){
+    function pb_getE(id){
       if(!document.getElementById(id)) return false;
       else return document.getElementById(id);
     }
 
     function init_add_service() {
-      var svc_input=getE('services');
+      var svc_input=pb_getE('services');
       if(!svc_input) return;
       if(svc_input.value.length==0) return;
       var svc_array=svc_input.value.split(',');
@@ -1506,9 +1614,9 @@ function espb_inc_js($parceltype='') { ?>
     }init_add_service();
 
     function add_service(sel) {
-      var svc=getE('svc');
-      if(sel.length>0) var sel=getE(sel); else var sel=svc.options[svc.selectedIndex];
-      var svc_input=getE('services');
+      var svc=pb_getE('svc');
+      if(sel.length>0) var sel=pb_getE(sel); else var sel=svc.options[svc.selectedIndex];
+      var svc_input=pb_getE('services');
       if(!svc_input.value.includes(sel.id+',')) svc_input.value+=sel.id+',';
       sel.hidden=true;
       var i=document.createElement('a');
@@ -1521,23 +1629,23 @@ function espb_inc_js($parceltype='') { ?>
 
     function clear_service(elm) {
       var sel=elm.id.replace('svc_','');
-      var svc_input=getE('services');
+      var svc_input=pb_getE('services');
       if(sel=='undefined') svc_input.value='';
       else {
         if(svc_input.value.includes(sel+',')) svc_input.value=svc_input.value.replace(sel+',','');
-        var svc=getE(elm.id.replace('svc_',''));
+        var svc=pb_getE(elm.id.replace('svc_',''));
         svc.hidden=false;
       }
       elm.remove();
     }
     
     function filter_parcel(sel) {
-      if(!getE('parcel_filter')) return;
+      if(!pb_getE('parcel_filter')) return;
       sel=sel || '';
-      var pkg=getE('parcel_filter');
-      if(sel.length==0) var sel=pkg.options[pkg.selectedIndex].id; else getE(sel).selected=true;
+      var pkg=pb_getE('parcel_filter');
+      if(sel.length==0) var sel=pkg.options[pkg.selectedIndex].id; else pb_getE(sel).selected=true;
       if(sel=='') pkg.selectedIndex=0;
-      var rates=getEC('rate');
+      var rates=pb_getEC('rate');
       var def_rate='';
       for(i=0; i<rates.length; i++) {
         if(sel=='') rates[i].style.display='inline-block';
@@ -1548,7 +1656,7 @@ function espb_inc_js($parceltype='') { ?>
           } else rates[i].style.display='none';
         }
       }
-      if(def_rate!=='') getE(def_rate).click();
+      if(def_rate!=='') pb_getE(def_rate).click();
     } filter_parcel('<?php echo $parceltype;?>');
 
     function toggle_item(elm) {
@@ -1559,7 +1667,7 @@ function espb_inc_js($parceltype='') { ?>
 
     function adj_product(prd) {
       if(!prd>0) return;
-      var list=getE('adj_product');
+      var list=pb_getE('adj_product');
       prd=';'+prd;
       if(list.value.includes(prd)) {list.value=list.value.replace(prd,'');}
       else list.value+=prd;
@@ -1593,9 +1701,9 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     }
   }
   ignore_user_abort(true);
-  $site_name=get_bloginfo('name');
-  $send_email=get_option('pb_email_updates');
-  $send_sms=get_option('pb_sms_updates');
+  $email_updates=get_option('pb_email_updates'); if(!empty($email_updates)) $email_updates=1;
+  $sms_updates=get_option('pb_sms_updates');
+
   $last_type=get_option('fetch_delivery_status_last_type');
   $max_id_condition=$grp_condition=$max_id='';
 
@@ -1603,15 +1711,15 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
   if($rpt_id>0) $grp_condition="AND m.meta_value LIKE '%i:$rpt_id;%' GROUP BY m.meta_id";
   if($order_id>0) $grp_condition="AND o.ID=$order_id";
   if($target<1) {
-    if(empty($last_type) && $send_sms>0) {
+    if(empty($last_type) && $sms_updates>0) {
       $last_type='_subscribed';
-      if($send_sms==1) $grp_condition="GROUP BY m.meta_id HAVING subscribe>0";
-      if($send_sms==2) $grp_condition="GROUP BY m.meta_id HAVING LENGTH(IFNULL(phone,''))>=10";
+      if($sms_updates==1) $grp_condition="GROUP BY m.meta_id HAVING subscribe>0";
+      if($sms_updates==2) $grp_condition="GROUP BY m.meta_id HAVING LENGTH(IFNULL(phone,''))>=10";
     }
-    elseif($send_sms>0) {
+    elseif($sms_updates>0) {
       $last_type='';
-      if($send_sms==1) $grp_condition="GROUP BY m.meta_id HAVING IFNULL(subscribe,0)=0";
-      if($send_sms==2) $grp_condition="GROUP BY m.meta_id HAVING LENGTH(IFNULL(phone,''))=0";
+      if($sms_updates==1) $grp_condition="GROUP BY m.meta_id HAVING IFNULL(subscribe,0)=0";
+      if($sms_updates==2) $grp_condition="GROUP BY m.meta_id HAVING LENGTH(IFNULL(phone,''))=0";
     }
     
     update_option("fetch_delivery_status_last_type",$last_type,'no');
@@ -1623,9 +1731,10 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     SELECT o.ID order_id
     ,o.post_type channel
     ,o.post_status
-    ,m.meta_id
-    ,DATE_FORMAT(MAX(s.meta_value),'%Y-%m-%d')shipped
-    ,d.meta_value delivery_est
+    ,m.meta_id meta_id
+    -- ,DATE_FORMAT(MAX(s.meta_value),'%Y-%m-%d')shipped
+    -- ,d.meta_value delivery_est
+    ,'outbound' dir
     ,IFNULL(IFNULL((SELECT meta_value FROM wp_postmeta WHERE meta_key='_shipping_first_name' AND post_id=o.ID LIMIT 1),(SELECT meta_value FROM wp_postmeta WHERE meta_key='_billing_first_name' AND post_id=o.ID LIMIT 1)),'')fname
     ,(SELECT 1 FROM wp_postmeta JOIN wp_options ON option_name=CONCAT('sms_sb_',meta_value) WHERE meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)subscribe
     ,(SELECT meta_value FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)phone
@@ -1633,15 +1742,35 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     ,IFNULL(m.meta_key,'')label
     ,IFNULL(m.meta_value,'')label_meta
     FROM wp_posts o
-    JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped' AND s.meta_value>=NOW()-INTERVAL 20 DAY
+    JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped' AND s.meta_value>=NOW()-INTERVAL 30 DAY
     LEFT JOIN wp_postmeta d ON d.post_id=o.ID AND d.meta_key='delivery_est' AND DATE_FORMAT(d.meta_value,'%Y-%m-%d')>DATE_FORMAT(s.meta_value,'%Y-%m-%d')
-    JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value NOT LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%returnToSender%' AND m.meta_value NOT LIKE '%delivered,%'
+    JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value NOT LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%delivered,%'
     WHERE o.post_type IN ('import_order','shop_order')
     AND (LENGTH('$target')>1 OR (d.post_id IS NULL OR DATE_FORMAT(d.meta_value,'%Y-%m-%d') BETWEEN DATE_FORMAT(NOW()-INTERVAL 3 DAY,'%Y-%m-%d') AND DATE_FORMAT(NOW()+INTERVAL 10 DAY,'%Y-%m-%d')))
     AND o.post_status NOT IN ('wc-cancelled','trash')
     $max_id_condition
     $grp_condition
-    ORDER BY m.meta_id DESC
+
+    UNION
+    SELECT o.ID order_id
+    ,o.post_type channel
+    ,o.post_status
+    ,m.meta_id meta_id
+    ,'inbound' dir
+    ,IFNULL(IFNULL((SELECT meta_value FROM wp_postmeta WHERE meta_key='_shipping_first_name' AND post_id=o.ID LIMIT 1),(SELECT meta_value FROM wp_postmeta WHERE meta_key='_billing_first_name' AND post_id=o.ID LIMIT 1)),'')fname
+    ,(SELECT 1 FROM wp_postmeta JOIN wp_options ON option_name=CONCAT('sms_sb_',meta_value) WHERE meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)subscribe
+    ,(SELECT meta_value FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_phone' AND post_id=o.ID LIMIT 1)phone
+    ,(SELECT LOWER(meta_value) FROM wp_postmeta LEFT JOIN wp_options ON option_name=CONCAT('pb_unsb_',meta_value) WHERE option_name IS NULL AND meta_key='_billing_email' AND post_id=o.ID LIMIT 1)email
+    ,IFNULL(m.meta_key,'')label
+    ,IFNULL(m.meta_value,'')label_meta
+    FROM wp_posts o
+    JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%returnToSender%' AND m.meta_value NOT LIKE '%delivered,%'
+    WHERE o.post_type IN ('import_order','shop_order')
+    AND o.post_date>DATE_FORMAT(NOW()-INTERVAL 60 DAY,'%Y-%m-%d')
+    AND o.post_status NOT IN ('wc-cancelled','trash')
+    $max_id_condition
+
+    ORDER BY meta_id DESC
     LIMIT 50;
   ";
   
@@ -1652,8 +1781,18 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     $current_time=current_time('mysql');
     $now=strtotime(current_time('mysql'));
     $current_date=substr($current_time,0,10);
-    $site_name=get_bloginfo('name');
     $url=site_url();
+    $site_name=get_bloginfo('name');
+    $admin_email=get_option('pb_admin_emails');
+    if(empty($admin_email)) $admin_email=get_option('admin_email');
+    $admin_exc_updates=get_option('pb_admin_exc_updates'); if(!empty($admin_exc_updates)) $admin_exc_updates=1;
+    $admin_rtn_updates=get_option('pb_admin_rtn_updates'); if(!empty($admin_rtn_updates)) $admin_rtn_updates=1;
+    $email_updates=get_option('pb_email_updates'); if(!empty($email_updates)) $email_updates=1;
+    $email_exc_updates=get_option('pb_email_exc_updates'); if(!empty($email_exc_updates)) $email_exc_updates=1;
+    $email_rtn_updates=get_option('pb_email_rtn_updates'); if(!empty($email_rtn_updates)) $email_rtn_updates=1;
+    $sms_updates=get_option('pb_sms_updates');
+    $sms_exc_updates=get_option('pb_sms_exc_updates');
+    $sms_rtn_updates=get_option('pb_sms_rtn_updates');
     $domain=str_replace('www.','',explode("//",$url,2)[1]);
     $to=$log_status='';
     if(class_exists('WP_Better_Emails')) $email_type='plain'; else $email_type='html';
@@ -1662,15 +1801,16 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     foreach($shipments as $s) {
       $exception=$reship=0;
       $max_id=$s->meta_id;
-      $msg=$sms=$phone=$new_status=$status='';
+      $msg=$sms=$phone=$new_status=$status=$rtn_del=$rtn_accp='';
+      $dir=$s->dir;
       $fname=ucwords(strtolower($s->fname));
       $channel=$s->channel;
       $order_status=$s->post_status;
       $order_id=$s->order_id;
       $email=$s->email;
       $subscribe=$s->subscribe;
-      if($send_sms==1 && $subscribe>0) $phone=substr(preg_replace("/[^0-9]/","",$s->phone),-10);
-      elseif($send_sms==2) $phone=substr(preg_replace("/[^0-9]/","",$s->phone),-10);
+      if($sms_updates==1 && $subscribe>0) $phone=substr(preg_replace("/[^0-9]/","",$s->phone),-10);
+      elseif($sms_updates==2) $phone=substr(preg_replace("/[^0-9]/","",$s->phone),-10);
       $tracking_num=str_replace('_pb_label_meta_','',$s->label);
       $lm=$carrier=$status='';
       if(!empty($s->label_meta)) {
@@ -1682,11 +1822,11 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       if(stripos($status,'delivered')===false) $new_status=espb_track_status($order_id,$carrier,$tracking_num,$test); // Get Status
       if($test>0) {$log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status"; if($new_status!=$status) $log_status.=", New Status: $new_status";}
 
-      if($new_status!=$status) {
+      if(!empty($new_status) && $new_status!=$status) {
 
-        if($channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
+        if($dir=='outbound' && $channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
           if($order_status=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
-          elseif($order_status=='wc-completed' && $send_email=='on' && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
+          elseif($order_status=='wc-completed' && $email_updates=='on' && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
             $msg="Your $site_name shipment is in transit.";
@@ -1698,34 +1838,34 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           }
         }
 
-        if($new_status!='InTransit') {
+        if($dir=='outbound' && $new_status!='InTransit') {
           if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);} else $delivery_date=$current_date;
-          if(!empty($new_status) && $delivery_date==$current_date && stripos('OutForDelivery,DeliveryAttempt,Delivered,Exception,ReadyForPickup',$new_status)!==false) { // Delivery event today
+          if(!empty($new_status) && $delivery_date==$current_date && stripos('OutForDelivery,DeliveryAttempt,Delivered,Exception,returnToSender,ReadyForPickup',$new_status)!==false) { // Delivery event today
             if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
             $new_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
-            
+
             if(stripos($new_status,'Delivered')!==false) $msg="Your $site_name shipment has been $new_status!";
             elseif(stripos($new_status,'Out')!==false) $msg="Your $site_name shipment is $new_status.";
             elseif(stripos($new_status,'Exception')!==false) {$msg="Your $site_name shipment has an $new_status.";$exception=1;}
+            elseif(stripos($new_status,'returnToSender')!==false) {$msg="Your $site_name shipment is being returned.";$exception=2;}
             elseif(stripos($new_status,'Attempt')!==false) $msg="Your $site_name shipment had a $new_status.";
             elseif(stripos($new_status,'Ready')!==false) $msg="Your $site_name shipment is $new_status.";
             if(empty($msg)) $msg="Your $site_name shipment has a new event, $new_status:";
 
-            if($exception>0) {
-              $admin_email=get_option('admin_email');
+            if($exception>0 && $admin_exc_updates>0) {
               $subject=$msg;
               $body="Hi PB Shipping Admin,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
               wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
             }
 
-            if($channel=='shop_order' && ($send_sms>0 || $send_email=='on')) {
-              if($send_sms>0 && strlen($phone)>=10 && date('H',$now)<20) {
+            if($exception<=1 && $channel=='shop_order' && ($sms_updates>0 || $email_updates=='on')) {
+              if((($sms_updates>0 && $exception<1) || ($exception>0 && $sms_exc_updates>0)) && strlen($phone)>=10 && date('H',$now)<20) {
                 $sms="$msg $track_url";
                 if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");
                 $transient=set_transient("sms_q$phone",array("$sms",'0','prod API'),43200); // Queue SMS
                 if($test>0) $log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status, Phone: $phone, Transient: $transient, SMS: $sms";
               }
-              elseif($send_email=='on') {
+              elseif((($email_updates=='on' && $exception<1) || ($exception>0 && $email_exc_updates=='on'))) {
                 if($to==$email || stripos($email,'@')===false) continue;
                 $to=$email;
                 $subject=$msg;
@@ -1734,9 +1874,45 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
                 set_transient("email_q_$email",array("$subject","$body",$headers),43200); // Queue Email
               }
             }
-
           }
         }
+
+        if($dir=='inbound' && stripos('InTransit,Acceptance,Delivered',$new_status)!==false) {
+          if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);}
+          if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
+          $new_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
+
+          if(stripos($new_status,'Delivered')!==false) {$msg="Your $site_name return has been $new_status!";$rtn_del=1;}
+          elseif(stripos($new_status,'Acceptance')!==false) $msg="Your $site_name return has been accepted.";
+          elseif(stripos($new_status,'InTransit')!==false) $msg="Your $site_name return is now in transit.";
+          if(empty($msg)) {$msg="Your $site_name shipment has a new event, $new_status:";$rtn_del=1;}
+
+          if($admin_rtn_updates>0) {
+            $subject=$msg;
+            $body="Hi PB Shipping Admin,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
+            wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
+            $rtn_accp=get_transient("completed_return_sent_$order_id");
+          }
+
+          if(empty($rtn_del) && empty($rtn_accp) && $channel=='shop_order' && ($sms_rtn_updates>0 || $email_rtn_updates=='on')) {
+            set_transient("completed_return_sent_$order_id",$current_time,604800);
+            if($sms_rtn_updates>0 && strlen($phone)>=10 && date('H',$now)<20) {
+              $sms="$msg $track_url";
+              if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");
+              $transient=set_transient("sms_q$phone",array("$sms",'0','prod API'),43200); // Queue SMS
+              if($test>0) $log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status, Phone: $phone, Transient: $transient, SMS: $sms";
+            }
+            elseif($email_rtn_updates=='on') {
+              if($to==$email || stripos($email,'@')===false) continue;
+              $to=$email;
+              $subject=$msg;
+              $body="Hi $fname,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to $site_name order ID $order_id. This mailbox cannot accept replies. <a href='$url/?espb_unsubscribe_email=$email' target='_blank'>Unsubscribe</a>";
+              if(get_transient("email_q_$email")) delete_transient("email_q_$email");
+              set_transient("email_q_$email",array("$subject","$body",$headers),43200); // Queue Email
+            }
+          }
+        }
+
       }
     }
   }

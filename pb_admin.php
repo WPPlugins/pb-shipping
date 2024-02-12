@@ -6,7 +6,7 @@ function espb_admin() {
   $site_url=site_url();
   $logo_url=espb_site_logo();
   $user_id=get_current_user_id();
-  
+
   if(isset($_POST['developer_id']) && check_admin_referer('config_shipping','pb_config_shipping')) {
     $developer_id=sanitize_text_field($_POST['developer_id']); update_option('pb_developer_id',$developer_id,'yes');
     $merchant_id=sanitize_text_field($_POST['merchant_id']); update_option('pb_merchant_id',$merchant_id,'no');
@@ -31,7 +31,7 @@ function espb_admin() {
       $client_facility_country=array_map('sanitize_text_field',$_POST['client_facility_country']);
       $client_facility_tel=array_map('sanitize_text_field',$_POST['client_facility_tel']);
       $client_facility_email=array_map('sanitize_text_field',$_POST['client_facility_email']);
-      
+
       update_option('pb_client_id',$client_id,'no');
       update_option('pb_client_facility_id',$client_facility_id,'no');
       update_option('pb_carrier_facility_id',$carrier_facility_id,'no');
@@ -50,37 +50,50 @@ function espb_admin() {
     }
 
     $enabled_carriers=array_map('sanitize_text_field',$_POST['enabled_carriers']); update_option('pb_enabled_carriers',$enabled_carriers,'no');
-    $carrier_fedex=array_map('sanitize_text_field',$_POST['carrier_fedex']); update_option('pb_carrier_fedex',$carrier_fedex,'no');
-    $carrier_fedex_ver=array_map('sanitize_text_field',$_POST['carrier_fedex_ver']); update_option('pb_carrier_fedex_ver',$carrier_fedex_ver,'no');
-    $carrier_ups=array_map('sanitize_text_field',$_POST['carrier_ups']); update_option('pb_carrier_ups',$carrier_ups,'no');
-    $carrier_ups_ver=array_map('sanitize_text_field',$_POST['carrier_ups_ver']); update_option('pb_carrier_ups_ver',$carrier_ups_ver,'no');
+    if($enabled_carriers) {
+      $carrier_fedex=array_map('sanitize_text_field',$_POST['carrier_fedex']); update_option('pb_carrier_fedex',$carrier_fedex,'no');
+      $carrier_fedex_ver=array_map('sanitize_text_field',$_POST['carrier_fedex_ver']); update_option('pb_carrier_fedex_ver',$carrier_fedex_ver,'no');
+      $carrier_ups=array_map('sanitize_text_field',$_POST['carrier_ups']); update_option('pb_carrier_ups',$carrier_ups,'no');
+      $carrier_ups_ver=array_map('sanitize_text_field',$_POST['carrier_ups_ver']); update_option('pb_carrier_ups_ver',$carrier_ups_ver,'no');
+    }
 
     if(isset($_POST['carrier_fedex_sandbox_id'])) {$carrier_fedex_sandbox_id=sanitize_text_field($_POST['carrier_fedex_sandbox_id']); update_option('pb_carrier_fedex_sandbox_id',$carrier_fedex_sandbox_id,'yes');}
     if(isset($_POST['carrier_fedex_prod_id'])) {$carrier_fedex_prod_id=sanitize_text_field($_POST['carrier_fedex_prod_id']); update_option('pb_carrier_fedex_prod_id',$carrier_fedex_prod_id,'yes');}
     if(isset($_POST['carrier_ups_sandbox_id'])) {$carrier_ups_sandbox_id=sanitize_text_field($_POST['carrier_ups_sandbox_id']); update_option('pb_carrier_ups_sandbox_id',$carrier_ups_sandbox_id,'yes');}
     if(isset($_POST['carrier_ups_prod_id'])) {$carrier_ups_prod_id=sanitize_text_field($_POST['carrier_ups_prod_id']); update_option('pb_carrier_ups_prod_id',$carrier_ups_prod_id,'yes');}
 
-    $restrict=''; if(isset($_POST['restrict'])) $restrict=espb_usermeta(0,'ID'); update_option('pb_restrict',$restrict,'yes');
     $white_label=''; if(isset($_POST['white_label'])) $white_label=sanitize_text_field($_POST['white_label']); update_option('pb_white_label',$white_label,'no');
     $white_label_url=sanitize_text_field($_POST['white_label_url']); update_option('pb_white_label_url',$white_label_url,'no');
-    $slip_note=sanitize_text_field($_POST['slip_note']); update_option('pb_slip_note',$slip_note,'no');
+    $slip_note=wp_kses_post($_POST['slip_note']); update_option('pb_slip_note',$slip_note,'no');
+    $restrict=''; if(isset($_POST['restrict'])) $restrict=espb_usermeta(0,'ID'); update_option('pb_restrict',$restrict,'yes');
     $uninstall=sanitize_text_field($_POST['uninstall']); update_option('pb_uninstall',$uninstall,'no');
-    
+
+    $admin_emails=''; if(isset($_POST['admin_emails'])) $admin_emails=sanitize_text_field($_POST['admin_emails']); if(!empty($admin_emails)) update_option('pb_admin_emails',$admin_emails,'no');
+    $admin_exc_updates=''; if(isset($_POST['admin_exc_updates'])) $admin_exc_updates=sanitize_text_field($_POST['admin_exc_updates']); update_option('pb_admin_exc_updates',$admin_exc_updates,'no');
+    $admin_rtn_updates=''; if(isset($_POST['admin_rtn_updates'])) $admin_rtn_updates=sanitize_text_field($_POST['admin_rtn_updates']); update_option('pb_admin_rtn_updates',$admin_rtn_updates,'no');
+
     $email_updates=''; if(isset($_POST['email_updates'])) $email_updates=sanitize_text_field($_POST['email_updates']); update_option('pb_email_updates',$email_updates,'no');
+    $email_exc_updates=''; if(isset($_POST['email_exc_updates'])) $email_exc_updates=sanitize_text_field($_POST['email_exc_updates']); update_option('pb_email_exc_updates',$email_exc_updates,'no');
+    $email_rtn_updates=''; if(isset($_POST['email_rtn_updates'])) $email_rtn_updates=sanitize_text_field($_POST['email_rtn_updates']); update_option('pb_email_rtn_updates',$email_rtn_updates,'no');
+
     $sms_updates=''; if(isset($_POST['sms_updates'])) $sms_updates=sanitize_text_field($_POST['sms_updates']); update_option('pb_sms_updates',$sms_updates,'no');
+    $sms_exc_updates=''; if(isset($_POST['sms_exc_updates'])) $sms_exc_updates=sanitize_text_field($_POST['sms_exc_updates']); update_option('pb_sms_exc_updates',$sms_exc_updates,'no');
+    $sms_rtn_updates=''; if(isset($_POST['sms_rtn_updates'])) $sms_rtn_updates=sanitize_text_field($_POST['sms_rtn_updates']); update_option('pb_sms_rtn_updates',$sms_rtn_updates,'no');
+
     $fetch_freq=''; if(isset($_POST['fetch_freq'])) $fetch_freq=sanitize_text_field($_POST['fetch_freq']); if(get_option('pb_fetch_freq')!==$fetch_freq) delete_transient('fetch_delivery_status'); update_option('pb_fetch_freq',$fetch_freq,'yes');
     $mb_phone=''; if(isset($_POST['mb_phone'])) $mb_phone=sanitize_text_field($_POST['mb_phone']); update_option('pb_mb_phone',$mb_phone,'no');
     $mb_dev_key=''; if(isset($_POST['mb_dev_key'])) $mb_dev_key=sanitize_text_field($_POST['mb_dev_key']); if(!empty($mb_dev_key)) update_option('pb_mb_dev_key',$mb_dev_key,'no');
     $mb_prod_key=''; if(isset($_POST['mb_prod_key'])) $mb_prod_key=sanitize_text_field($_POST['mb_prod_key']); if(!empty($mb_prod_key)) update_option('pb_mb_prod_key',$mb_prod_key,'no');
-    
+
     $quote=''; if(isset($_POST['quote'])) $quote=1; update_option('pb_cart_quote',$quote,'yes');
     if(isset($_POST['origin_facility'])) {$origin_facility=intval($_POST['origin_facility']); update_option('pb_origin_facility',$origin_facility,'yes');}
-    
+
     if(isset($_POST['wc_method'])) {
       $wc_method=array_map('sanitize_text_field',$_POST['wc_method']);
       update_option('pb_wc_method',$wc_method,'no');
       espb_r("DELETE FROM wp_options WHERE option_name LIKE 'pb_wc_method_%:%';");
-      $carrier=$service=$formula='';
+      $carrier=$service=$formula=$cart_apply='';
+      if(isset($_POST['cart_apply'])) $cart_apply=array_map('sanitize_text_field',$_POST['cart_apply']);
       if(isset($_POST['carrier'])) $carrier=array_map('sanitize_text_field',$_POST['carrier']);
       if(isset($_POST['service'])) $service=array_map('sanitize_text_field',$_POST['service']);
       if(isset($_POST['formula'])) $formula=array_map('sanitize_text_field',$_POST['formula']);
@@ -89,10 +102,11 @@ function espb_admin() {
       if(is_array($wc_method)) $m_ct=count($wc_method);
       if($m_ct>0) while($i<$m_ct) {
         $wc_method_i=$wc_method[$i];
+        if(is_array($cart_apply)) $cart_apply_i=$cart_apply[$i];
         if(is_array($carrier)) $carrier_i=$carrier[$i];
         if(is_array($service)) $service_i=$service[$i];
         if(is_array($formula)) $formula_i=$formula[$i];
-        update_option("pb_wc_method_$wc_method_i",array($carrier_i,$service_i,$formula_i),'no');
+        update_option("pb_wc_method_$wc_method_i",array($carrier_i,$service_i,$formula_i,$cart_apply_i),'no');
         $i++;
       }
     }
@@ -105,13 +119,12 @@ function espb_admin() {
   $production_secret=get_option('pb_production_secret');
   if(in_array('woocommerce/woocommerce.php',apply_filters('active_plugins',get_option('active_plugins')))) $wc_active=1; else $wc_active=0;
 
-
   $client_id=get_option('pb_client_id'); 
   if(empty($client_id)) {
     $client_id=array('NGST');
     $client_facility_id=array('0093');
     $carrier_facility_id=array('2594');
-    
+
     $s=espb_store_data();
     $client_facility_name[0]=$s[0]->store_name;
     $client_facility_active[0]='1';
@@ -140,16 +153,26 @@ function espb_admin() {
     $client_facility_tel=get_option('pb_client_facility_tel');
     $client_facility_email=get_option('pb_client_facility_email');
   }
-  
+
   $enabled_carriers=get_option('pb_enabled_carriers'); if(empty($enabled_carriers)) $enabled_carriers=array(1,1,0,0);
-  $restrict=get_option('pb_restrict'); if(!empty($restrict)) $restrict='checked';
   $white_label=get_option('pb_white_label'); if(!empty($white_label)) $white_label='checked';
   $white_label_url=get_option('pb_white_label_url');
   $slip_note=get_option('pb_slip_note');
+  $restrict=get_option('pb_restrict'); if(!empty($restrict)) $restrict='checked';
   $uninstall=get_option('pb_uninstall');
-  
+
+  $admin_emails=get_option('pb_admin_emails');
+  $admin_exc_updates=get_option('pb_admin_exc_updates'); if(!empty($admin_exc_updates)) $admin_exc_updates='checked';
+  $admin_rtn_updates=get_option('pb_admin_rtn_updates'); if(!empty($admin_rtn_updates)) $admin_rtn_updates='checked';
+
   $email_updates=get_option('pb_email_updates'); if(!empty($email_updates)) $email_updates='checked';
+  $email_exc_updates=get_option('pb_email_exc_updates'); if(!empty($email_exc_updates)) $email_exc_updates='checked';
+  $email_rtn_updates=get_option('pb_email_rtn_updates'); if(!empty($email_rtn_updates)) $email_rtn_updates='checked';
+
   $sms_updates=get_option('pb_sms_updates');
+  $sms_exc_updates=get_option('pb_sms_exc_updates');
+  $sms_rtn_updates=get_option('pb_sms_rtn_updates');
+
   $fetch_freq=get_option('pb_fetch_freq');
   $mb_phone=get_option('pb_mb_phone');
   $mb_dev_key=get_option('pb_mb_dev_key');
@@ -168,9 +191,6 @@ function espb_admin() {
   $quote=get_option('pb_cart_quote'); if(!empty($quote)) $quote='checked';
   $origin_facility=get_option('pb_origin_facility');
   $wc_method=get_option('pb_wc_method'); if(!is_array($wc_method)) $wc_method=array('');
-  $carrier=get_option('pb_cart_carrier');
-  $service=get_option('pb_cart_service');
-  $formula=get_option('pb_cart_formula');
   
   
   if(isset($_POST['enabled_carriers'])) {
@@ -193,39 +213,6 @@ function espb_admin() {
   }
   ?>
 
-  <style>
-    .pb_req{margin-left:.2em;color:#d70080;font-weight:bold;font-size:1.3em}
-    .pb_alert{background:#fff;border:1px solid #ddd;padding:1em;margin-bottom:1em}
-    .pb_alert ul{list-style:circle;padding:revert}
-    .dashicons{vertical-align:text-top;transform:scale(.8);color:#207cb0;cursor:pointer}
-    .dashicons-image-rotate,.dashicons-remove{color:#d82626}
-    .dashicons-warning{color:#e31d92}
-    #pb_admin a{display:inline-block;cursor:pointer;text-decoration:none;outline:none;box-shadow:none}
-    #pb_admin a:hover .dashicons{transform:scale(.9)}
-    #pb_admin td{padding:1em}
-    #pb_admin input,#pb_admin select{margin:.5em 0}
-    #pb_admin select{vertical-align:inherit}
-    #pb_admin input.short{width:100px}
-    #pb_admin table tr:nth-child(even){background:#f5f5f5}
-    #pb_admin td.items div{padding:1em;border:1px solid #ccc;border-radius:5px;margin-bottom:1em}
-    #pb_admin td.items div:nth-child(even){background:#fff}
-    #pb_admin td.items div a{float:right;margin:.3em;zoom:1.5}
-    #pb_admin td div{margin-bottom:1em;-webkit-transition:all .5s;transition:all .5s}
-    #pb_admin .pb_new{opacity:1}
-    #pb_admin .pb_new select{background:#f3f5f6}
-    #pb_admin div.pb_del{opacity:0}
-    #pb_admin .pb_ids{background-color:#eee}
-    #pb_admin span.instr{padding:.3em 1em .3em .5em;margin:1em;background:#f1f9fd85;color:#787879;border:1px solid #ccc;border-radius:5px;vertical-align:middle}
-    #pb_admin span.instr .dashicons-info-outline{pointer-events:none;color:#888}
-    .pb_alert .err{padding:1em;border:2px solid #eee;font-size:.9em}
-    .pb_alert .req{max-height:1.8em;padding:.4em;font-size:.8em;overflow:hidden;outline:none;background:#0073aa;color:#fff;white-space:pre;-webkit-transition:all 1s;transition:all 1s}
-    .pb_alert .req:focus{max-height:49em;overflow:auto}
-    .pb_alert .req:before{content:'API Call Details:';display:block;font-weight:bold;font-size:1em;margin:0 0 1em .3em;cursor:pointer}
-    .pb_alert button{cursor:pointer;margin:.5em 0;padding:.5em;border:1px solid #ccc;background:#fff;border-radius:3px;appearance:none}
-    .pb_alert button:hover{background:#f1f9ff}
-    .carrier_acct_id{background:#eee;opacity:.5}
-    #config_FE .button,#config_UP .button{background:#fff;padding:.5em}
-  </style>
   <div class='wrap'>
     <img style='width:6em;margin-right:1em' src='<?php if($white_label=='checked') {if(!empty($logo_url)) echo $logo_url;} else echo plugins_url('/assets/icon-trns.png',__FILE__);?>'>
     <h3 style='display:inline-block;letter-spacing:.3em;font-variant-caps:all-petite-caps;font-weight:normal'>Shipping Admin</h3>
@@ -237,7 +224,7 @@ function espb_admin() {
         <?php echo $error; ?>
       </div>
     <?php }
-    
+
     if($enabled_carriers[2]>0 && !empty($carrier_fedex[0])) 
       if((empty($carrier_fedex_prod_id) && !empty($production_key)) || (empty($carrier_fedex_prod_id) && empty($carrier_fedex_sandbox_id) && !empty($sandbox_key))) { $error=1; ?> 
       <div class='pb_alert' style='border-left:5px solid orange'>
@@ -295,22 +282,81 @@ function espb_admin() {
       </div><?php 
     } ?>
 
+    <style>
+      .nav-tab{background:#e7e7eb}
+      .nav-tab.nav_sel{background:#fff}
+      .pb_req{margin-left:.2em;color:#d70080;font-weight:bold;font-size:1.3em}
+      .pb_alert{background:#fff;border:1px solid #ddd;padding:1em;margin-bottom:1em}
+      .pb_alert ul{list-style:circle;padding:revert}
+      .dashicons{vertical-align:text-top;transform:scale(.8);color:#207cb0;cursor:pointer}
+      .dashicons-image-rotate,.dashicons-remove{color:#d82626}
+      .dashicons-warning{color:#e31d92}
+      #pb_admin a{display:inline-block;cursor:pointer;text-decoration:none;outline:none;box-shadow:none}
+      #pb_admin a:hover .dashicons{transform:scale(.9)}
+      #pb_admin td{padding:1em}
+      #pb_admin input,#pb_admin select{margin:.5em 0}
+      #pb_admin select{vertical-align:inherit}
+      #pb_admin input.short{width:100px}
+      #pb_admin table tr:nth-child(even){background:#f5f5f5}
+      #pb_admin td.items div{padding:1em;border:1px solid #ccc;border-radius:5px;margin-bottom:1em}
+      #pb_admin td.items div:nth-child(even){background:#fff}
+      #pb_admin td.items div a{float:right;margin:.3em;zoom:1.5}
+      #pb_admin td div{margin-bottom:1em;-webkit-transition:all .5s;transition:all .5s}
+      #pb_admin .pb_new{opacity:1}
+      #pb_admin .pb_new select{background:#f3f5f6}
+      #pb_admin div.pb_del{opacity:0}
+      #pb_admin .pb_ids{background-color:#eee}
+      #pb_admin span.instr{padding:.3em 1em .3em .5em;margin:1em;background:#f1f9fd85;color:#787879;border:1px solid #ccc;border-radius:5px;vertical-align:middle}
+      #pb_admin span.instr .dashicons-info-outline{pointer-events:none;color:#888}
+      #pb_admin .items select[name="wc_method[]"]:first-of-type{color:#2271b1;font-weight:600;font-size:1.2em}
+      .pb_alert .err{padding:1em;border:2px solid #eee;font-size:.9em}
+      .pb_alert .req{max-height:1.8em;padding:.4em;font-size:.8em;overflow:hidden;outline:none;background:#0073aa;color:#fff;white-space:pre;-webkit-transition:all 1s;transition:all 1s}
+      .pb_alert .req:focus{max-height:49em;overflow:auto}
+      .pb_alert .req:before{content:'API Call Details:';display:block;font-weight:bold;font-size:1em;margin:0 0 1em .3em;cursor:pointer}
+      .pb_alert button{cursor:pointer;margin:.5em 0;padding:.5em;border:1px solid #ccc;background:#fff;border-radius:3px;appearance:none}
+      .pb_alert button:hover{background:#f1f9ff}
+      .carrier_acct_id{background:#eee;opacity:.5}
+      #config_FE .button,#config_UP .button{background:#fff;padding:.5em}
+    </style>
+
+    <script>
+      function pb_tab(t) {
+        pb_getE('pb_tab').value=t;
+        var tre=document.querySelectorAll('#pb_admin tr');
+        tre.forEach(tr=>{var hasClass=tr.classList.contains(t);tr.style.display=hasClass?'table-row':'none';});
+        var navItems=pb_getEC('nav-tab');
+        for(var i=0; i< navItems.length; i++) {
+          var navItem=navItems[i];
+          if(navItem.onclick) {
+            isT=navItem.onclick.toString().includes("'"+t+"'");
+            if(isT) navItem.classList.add('nav_sel'); else navItem.classList.remove('nav_sel');
+          }
+        }
+      }
+    </script>
     <br>
-    <h4>Admin Settings</h4>
+    <div id='pb_tabs' style='display:flex'>
+      <a href='#!' class='nav-tab' onclick="pb_tab('setup')">Setup</a>
+      <a href='#!' class='nav-tab' onclick="pb_tab('checkout')">Checkout</a>
+      <a href='#!' class='nav-tab' onclick="pb_tab('tracking')">Tracking</a>
+      <a href='#!' class='nav-tab' onclick="<?php if($error>0) echo "alert('Complete setup to enable the ship queue.'); return false;"; else echo 'open_pb_queue();';?>">Ship Queue</a>
+      <a href='#!' class='nav-tab' onclick="<?php if($error>0) echo "alert('Complete setup to access reports.'); return false;"; else echo 'open_pb_report();';?>">Reports</a>
+      
+    </div>
     <form id='pb_admin' method='post' action='<?php echo admin_url('admin.php?page=pb-admin');?>'>
       <table style='background:#fff;border:1px solid #ddd;padding:1em'>
-        <tr>
+        <tr class='setup'>
           <td nowrap>Developer ID<span class='pb_req'>*</span></td>
           <td><input type='search' required pattern='[0-9]{7,9}' class='regular-text' name='developer_id' placeholder='Developer ID' title='8 Digit Developer ID' value='<?php echo $developer_id;?>'>
           <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/account' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a></td></tr>
-        <tr>
+        <tr class='setup'>
           <td nowrap>Merchant ID<span class='pb_req'>*</span></td>
           <td>
             <input type='search' required pattern='[0-9]{10,12}' class='regular-text' name='merchant_id' placeholder='Merchant ID' title='10 Digit Merchant ID' value='<?php echo $merchant_id;?>'>
             <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a>
           </td>
         </tr>
-        <tr>
+        <tr class='setup'>
           <td nowrap>Sandbox API<span class='pb_req'>*</span></td><td>
             <?php if(!empty($sandbox_key.$sandbox_secret)) { ?>
               <div id='sandbox_keys'>
@@ -327,7 +373,7 @@ function espb_admin() {
           </td>
         </tr>
         <?php if(!empty($developer_id)) { ?>
-        <tr>
+        <tr class='setup'>
           <td nowrap>Production API</td><td>
             <?php if(!empty($production_key.$production_secret)) { ?>
               <div id='production_keys'>
@@ -356,9 +402,9 @@ function espb_admin() {
           </td>
         </tr>
         <?php } ?>
-        <tr><td colspan='2'></td></tr>
+        <tr class='setup'><td colspan='2'></td></tr>
         
-        <tr>
+        <tr class='setup'>
           <td nowrap style='vertical-align:text-top'>Origin Facilities<span class='pb_req'>*</span></td>
           <td class='items'><?php
             if(is_array($client_id)) $f_ct=count($client_id); else $f_ct=1;
@@ -395,7 +441,7 @@ function espb_admin() {
           </td>
         </tr>
 
-        <tr id='config_carrier'>
+        <tr id='config_carrier' class='setup'>
           <td nowrap>Enabled Carriers</td>
           <td>
             <input type='checkbox' <?php if($enabled_carriers[0]>0) echo 'checked';?> onclick="pb_enable_carrier('US',this.checked);"> USPS<br>
@@ -411,9 +457,9 @@ function espb_admin() {
         </tr>
 
 
-        <tr id='config_FE' <?php if($enabled_carriers[2]<1) echo "style='display:none'";?>>
-          <td nowrap>FedEx<span class='pb_req'>*</span></td></td>
-          <td>
+        <tr class='setup'>
+          <td class='config_FE' <?php if($enabled_carriers[2]<1) echo "style='display:none'";?> nowrap>FedEx<span class='pb_req'>*</span></td></td>
+          <td class='config_FE' <?php if($enabled_carriers[2]<1) echo "style='display:none'";?>>
             <input type='search' name='carrier_fedex[]' placeholder='FedEx Account Number' value='<?php echo $carrier_fedex[0];?>'>
             <a href='https://www.fedex.com/apps/myprofile/accountmanagement/?locale=en_US&cntry_code=us' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your FedEx Account Number</a><br>
             <select name='carrier_fedex[]'>
@@ -453,11 +499,11 @@ function espb_admin() {
           </td>
         </tr>
 
-        <tr><td colspan='2'></td></tr>
+        <tr class='setup'><td colspan='2'></td></tr>
 
-        <tr id='config_UP' <?php if($enabled_carriers[3]<1) echo "style='display:none'";?>>
-          <td nowrap>UPS<span class='pb_req'>*</span></td></td>
-          <td>
+        <tr class='setup'>
+          <td class='config_UP' <?php if($enabled_carriers[3]<1) echo "style='display:none'";?> nowrap>UPS<span class='pb_req'>*</span></td></td>
+          <td class='config_UP' <?php if($enabled_carriers[3]<1) echo "style='display:none'";?>>
             <input type='search' class='regular-text' name='carrier_ups[]' pattern='.{0,6}' title='6 Character Account Number' class='short regular-text' placeholder='UPS Account Number' value='<?php echo $carrier_ups[0];?>'>
             <a href='https://wwwapps.ups.com/ppc/ppc.html?loc=en_US#/payment' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your UPS Account Number</a><br>
             <select name='carrier_ups[]'>
@@ -486,7 +532,7 @@ function espb_admin() {
             <?php } else if(!empty($production_key)) {?>
               <input type='button' value='Submit UPS Prod Registration' class='button' onclick='register_ups_prod.value=1;this.form.submit();'>
             <?php } ?><br>
-            
+
             <input type='hidden' name='register_ups_sandbox' id='register_ups_sandbox' value=0>
             <input type='hidden' name='register_ups_prod' id='register_ups_prod' value=0>
 
@@ -505,30 +551,30 @@ function espb_admin() {
             </div>
           </td>
         </tr>
-        
-        <tr><td colspan='2'></td></tr>
-            
-        <tr>
-          <td nowrap>Restrict Plugin</td>
-          <td><input type='checkbox' <?php echo $restrict;?> name='restrict'>&nbsp; If selected, plugin features will be restricted to your user ID only. This setting is useful for testing.</td>
-        </tr>
-            
-        <tr>
+
+        <tr class='setup'><td colspan='2'></td></tr>
+        <tr class='setup'>
           <td nowrap>White Label</td>
           <td>
             <input type='checkbox' <?php echo $white_label;?> name='white_label'>&nbsp; If selected, the plugin will use the site name and logo (if present) at the top of the shipping interface.<br>
-            Optional logo URL <input type='url' name='white_label_url' class='regular-text' value='<?php echo $white_label_url;?>'>
+            Optional logo URL <input type='url' name='white_label_url' class='regular-text' value='<?php echo $white_label_url;?>'> <a href='upload.php' target='_blank'>Open Media</a>
+          </td>
+        </tr>
+
+        <tr class='setup'>
+          <td nowrap>Packing Slip</td>
+          <td>
+            <div>Optional note to customer:</div>
+            <textarea name='slip_note' style='width:100%;padding:.5em'><?php echo $slip_note;?></textarea>
           </td>
         </tr>
             
-        <tr>
-          <td nowrap>Packing Slip</td>
-          <td>
-            Optional packing slip note <input type='text' name='slip_note' class='regular-text' value='<?php echo $slip_note;?>'> 
-          </td>
+        <tr class='setup'>
+          <td nowrap>Restrict Plugin</td>
+          <td><input type='checkbox' <?php echo $restrict;?> name='restrict'>&nbsp; If selected, plugin features will be restricted to your user ID only. This setting is useful for testing.</td>
         </tr>
-        
-        <tr>
+
+        <tr class='setup'>
           <td nowrap>Uninstall Option<span class='pb_req'>*</span></td>
           <td>
             <select name='uninstall' required>
@@ -538,32 +584,32 @@ function espb_admin() {
             </select>
           </td>
         </tr>
-      </table>
-      <input type='submit' class='page-title-action' style='margin:1em 0;padding:1em 2em' value='Save'>
 
-    <br>
-    <h4>Checkout Settings</h4>
-      <table style='background:#fff;border:1px solid #ddd;padding:1em'>
-        <tr>
-          <td nowrap style='vertical-align:text-top'>Live Rates in Cart</td>
+        <tr class='checkout'>
+          <td nowrap style='vertical-align:text-top;font-size:1.1em;font-weight:600;padding-top:3em;padding-bottom:3em;'>Live Rates in Cart</td>
           <td>
-            <input type='checkbox' <?php echo $quote;?> name='quote' onchange="pb_toggle_quote(this.checked)">&nbsp; If selected, cart will display live rates to customers.
+            <input type='checkbox' <?php echo $quote;?> name='quote' id='cart_quote' onchange="pb_toggle_quote()" style='zoom:1.5;'>&nbsp; If selected, cart will display live rates when a valid shipping address is captured.
           </td>
         </tr>
-        <tr>
+
+        <tr class='checkout'>
           <td nowrap style='vertical-align:text-top'>Requirements</td>
           <td>
             <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> Shipping address must be entered at checkout.</div>
             <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> All products in cart must have assigned weights and dimensions.</div>
-            <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> If live rate fails, the cart will display the default WooCommerce rate assigned for the zone and method.</div>
+            <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> If live rate fails, the cart will display the default rate.</div>
           </td>
         </tr>
-        <tr id='pb_shp' <?php if(empty($quote)) echo "style='display:none'"; ?>>
-          <td nowrap>Shipping</span></td>
-          <td><a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a New US-Zoned Shipping Method</a> <div style='display:inline;margin:1em'> or use an existing US-zoned method below. Unsupported methods may be grayed out.</div></td>
+
+        <tr class='checkout'>
+          <td nowrap style='vertical-align:text-top'>Default Rate</td>
+          <td>
+            <span style='display:inline-block'><b style='font-size:1.05em'>WC method</b>:&nbsp; Methods default to the cost on the WooCommerce shipping method until a valid address is captured.</span><br>
+            <span style='display:inline-block;padding:.5em 0'><b style='font-size:1.05em'>Origin</b>:&nbsp; Optional on each method (below). Quotes use the origin facility as the destination until a valid address is captured.</span>
+          </td>
         </tr>
-        
-        <tr>
+
+        <tr class='checkout'>
           <td nowrap style='vertical-align:text-top'>Origin Facility</td>
           <td>
             <select name='origin_facility'>
@@ -573,7 +619,17 @@ function espb_admin() {
           </td>
         </tr>
         
-        <tr id='pb_mtd' <?php if(empty($quote)) echo "style='display:none'"; ?>>
+        <tr class='checkout'>
+          <td nowrap>New Method</span></td>
+          <td>
+            <div style='margin:1em 0;'>
+              <a style='vertical-align:text-bottom' href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='button'>Create a New US-Zoned Shipping Method</a>
+              <div style='display:inline-block;margin:0 1em;'> Or use an existing US-zoned method below.<br>Unsupported methods may be grayed out.</div>
+            </div>
+          </td>
+        </tr>
+
+        <tr class='checkout'>
           <td nowrap style='vertical-align:text-top'>Existing Methods</td>
           <td class='items'><?php
             $wc_methods='';
@@ -599,15 +655,17 @@ function espb_admin() {
             if($m_ct>0) {
               while($i<$m_ct) {
                 $wc_method_i=$wc_method[$i];
-                $method_array=get_option("pb_wc_method_$wc_method_i");
-                $carrier_i=$service_i=$formula_i='';
-                if($method_array) {$carrier_i=$method_array[0];$service_i=$method_array[1];$formula_i=$method_array[2];}
+                $m_array=get_option("pb_wc_method_$wc_method_i");
+                $carrier_i=$service_i=$formula_i=$cart_apply_i='';
+                if($m_array) {$carrier_i=$m_array[0];$service_i=$m_array[1];$formula_i=$m_array[2];if(isset($m_array[3]))$cart_apply_i=$m_array[3];}
                 ?>
                 <div id='wc_method_<?php echo $i;?>'>
                   <select name='wc_method[]'>
                     <option value='' selected disabled>Choose Method (Required)
                     <?php echo espb_get_methods($wc_methods,$wc_method_i); ?>
                   </select>
+                  
+                  <span style='float:right'><input type='hidden' name='cart_apply[]' value='<?php echo $cart_apply_i;?>'><input type='checkbox' <?php if($cart_apply_i>0) echo 'checked';?> onclick="pb_checkbox(this.previousElementSibling,this.checked);">&nbsp; Default to Origin*</span><br>
 
                   <select name='carrier[]'>
                     <option value='' selected disabled>Carrier
@@ -623,42 +681,38 @@ function espb_admin() {
 
                   <a href='#!' onclick="pb_add_item('add',this.parentElement,'wc_method');"><span class='dashicons dashicons-insert'></span></a>
                   <a href='#!' onclick="pb_add_item('remove',this.parentElement,'wc_method');" <?php if($i<1) echo "style='display:none'";?>><span class='dashicons dashicons-remove'></span></a>
-
+                  
                 </div><?php
                 $i++;
               }
             } else echo "<a href='<?php echo admin_url('admin.php?page=wc-settings&tab=shipping');?>' class='page-title-action button'>Create a US-Zoned Shipping Method</a>";?>
           </td>
         </tr>
-        
-        <tr id='pb_sdf' <?php if(empty($quote)) echo "style='display:none'"; ?>>
-          <td nowrap style='vertical-align:text-top'>Formula Variables</td>
-          <td>
-            <b>[ship_cost]</b> Live rate returned by PB<br>
-            <b>[cart_value]</b> Total value in cart<br>
-            <b>[cart_qty]</b> Total product quantity in cart<br>
-            <b>[cart_oz]</b> Total weight of cart in ounces
-          </td>
-        </tr>
-        
-        <tr id='pb_sdf' <?php if(empty($quote)) echo "style='display:none'"; ?>>
-          <td nowrap style='vertical-align:text-top'>Service Definitions*</td>
-          <td>
-            <div style='float:right'>Estimated cost* based on a 8x5x4 (LxWxH) 15oz box<?php if(isset($client_facility_name[$origin_facility])) echo ' from '.$client_facility_name[$origin_facility]; if(isset($client_facility_city[$origin_facility])) echo ' to '.$client_facility_city[$origin_facility];?>.</div>
-            <a href='https://pe.usps.com/text/dmm300/Notice123.htm' target='_blank'><span class="dashicons dashicons-info-outline"></span> USPS</a><br>
-            <a href='https://www.fedex.com/en-us/shipping/services.html' target='_blank'><span class="dashicons dashicons-info-outline"></span> FedEx</a><br>
-            <a href='https://www.ups.com/service-selector' target='_blank'><span class="dashicons dashicons-info-outline"></span> UPS</a>
-          </td>
-        </tr>
-      </table>
 
-    <br>
-    <h4>Delivery Notifications</h4>
-      <table style='background:#fff;border:1px solid #ddd;padding:1em'>
-        <tr>
-          <td nowrap style='vertical-align:text-top'>Fetch Frequency</td>
-          <td>Fetch Shipping Updates Every &nbsp;
-            <select name='fetch_freq'>
+        <tr class='checkout'>
+          <td nowrap style='vertical-align:text-top'>Definitions</td>
+          <td>
+           <div style='margin-bottom:2em'>Service quotes based on a 8x5x4 (LxWxH) 15oz box<?php if(isset($client_facility_name[$origin_facility])) echo ' from '.$client_facility_name[$origin_facility]; if(isset($client_facility_city[$origin_facility])) echo ' to '.$client_facility_city[$origin_facility];?>.</div>
+           <div style='float:left;background:#fff;padding:1em;border-radius:3px;margin-right:2em'>
+              <div style='display:block;font-weight:600;font-size:1.05em;margin:.5em 1em 1.5em 0'>Service Definitions*</div>
+              <a href='https://pe.usps.com/text/dmm300/Notice123.htm' target='_blank'><span class="dashicons dashicons-info-outline"></span> USPS</a><br>
+              <a href='https://www.fedex.com/en-us/shipping/services.html' target='_blank'><span class="dashicons dashicons-info-outline"></span> FedEx</a><br>
+              <a href='https://www.ups.com/service-selector' target='_blank'><span class="dashicons dashicons-info-outline"></span> UPS</a>
+            </div>
+            <div style='float:left;background:#fff;padding:1em;border-radius:3px;margin-right:2em'>
+              <div style='display:block;font-weight:600;font-size:1.05em;margin:.5em 1em 1em 0'>Formula Variables</div>
+              <b style='color:#207cb0'>[ship_cost]</b> Live rate returned by PB<br>
+              <b style='color:#207cb0'>[cart_value]</b> Total value in cart<br>
+              <b style='color:#207cb0'>[cart_qty]</b> Total product quantity in cart<br>
+              <b style='color:#207cb0'>[cart_oz]</b> Total weight of cart in ounces
+            </div>
+          </td>
+        </tr>
+
+        <tr class='tracking'>
+          <td nowrap style='vertical-align:text-top;font-size:1.1em;font-weight:600;padding-top:3em;padding-bottom:3em;'>Track Shipments</td>
+          <td>Fetch Frequency &nbsp;
+            <select name='fetch_freq' id='fetch_freq' onchange="pb_toggle_ntf()">>
               <option value=5 <?php if($fetch_freq==5) echo 'selected';?>>5 min
               <option value=10 <?php if($fetch_freq==10) echo 'selected';?>>10 min
               <option value=20 <?php if($fetch_freq==20) echo 'selected';?>>20 min
@@ -666,38 +720,63 @@ function espb_admin() {
               <option value=60 <?php if($fetch_freq==60) echo 'selected';?>>60 min
               <option value=-1 <?php if($fetch_freq==-1) echo 'selected';?>>Off (not recommended)
             </select>
-            <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> A maximum of 50 updates are fetched at once. Each fetch alternates between subscribers and non-subscribers.</div>
+            <div style='display:inline-block'><span class='dashicons dashicons-warning' style='color:#207cb0'></span> A maximum of 50 updates are fetched at once. Each fetch alternates between subscribers and non-subscribers.</div>
           </td>
         </tr>
-        <tr>
-          <td nowrap style='vertical-align:text-top'>Email</td>
+        <tr class='tracking'>
+          <td nowrap style='vertical-align:text-top'>Admin Notifications</td>
           <td>
-            <input type='checkbox' <?php echo $email_updates;?> name='email_updates'>&nbsp; Email day-of-delivery updates.
+            <input type='search' class='regular-text' name='admin_emails' placeholder='<?php echo get_option('admin_email');?>' title='Comma Separated Emails' value='<?php echo $admin_emails;?>'><br>
+            <input type='checkbox' <?php echo $admin_exc_updates;?> name='admin_exc_updates'>&nbsp; Exception updates<br>
+            <input type='checkbox' <?php echo $admin_rtn_updates;?> name='admin_rtn_updates'>&nbsp; Return shipments
           </td>
         </tr>
-        <tr>
-          <td nowrap style='vertical-align:text-top'>SMS</td>
-          <td>Send SMS day-of-delivery updates &nbsp;
-            <select name='sms_updates'>
-              <option value=0 <?php if($sms_updates<1) echo 'selected';?>>Off
-              <option value=1 <?php if($sms_updates==1) echo 'selected';?>>To subscribers only
-              <option value=2 <?php if($sms_updates==2) echo 'selected';?>>To ALL phone numbers
-            </select>
+        <tr class='tracking'>
+          <td nowrap style='vertical-align:text-top'>Customer Notifications</td>
+          <td>
+            <div style='background:#f5f5f5;width:fit-content;padding:1em;border-radius:3px;'>
+              <b>Email</b><br>
+              <input type='checkbox' <?php echo $email_updates;?> name='email_updates'>&nbsp; Out for delivery<br>
+              <input type='checkbox' <?php echo $email_exc_updates;?> name='email_exc_updates'>&nbsp; Exceptions<br>
+              <input type='checkbox' <?php echo $email_rtn_updates;?> name='email_rtn_updates'>&nbsp; Return shipment acceptance
+            </div>
+
+            <div style='background:#f5f5f5;width:fit-content;padding:1em;border-radius:3px;'>
+              <b>SMS</b>
+              <div style='font-size:.8em'>If enabled, SMS will take precedence over Email.</div>
+              <select name='sms_updates'>
+                <option value=0 <?php if($sms_updates<1) echo 'selected';?>>Off
+                <option value=1 <?php if($sms_updates==1) echo 'selected';?>>To subscribers only
+                <option value=2 <?php if($sms_updates==2) echo 'selected';?>>To ALL phone numbers
+              </select>&nbsp; Out for delivery
+              <br>
+              <select name='sms_exc_updates'>
+                <option value=0 <?php if($sms_exc_updates<1) echo 'selected';?>>Off
+                <option value=1 <?php if($sms_exc_updates==1) echo 'selected';?>>To subscribers only
+                <option value=2 <?php if($sms_exc_updates==2) echo 'selected';?>>To ALL phone numbers
+              </select>&nbsp; Exceptions
+              <br>
+              <select name='sms_rtn_updates'>
+                <option value=0 <?php if($sms_rtn_updates<1) echo 'selected';?>>Off
+                <option value=1 <?php if($sms_rtn_updates==1) echo 'selected';?>>To subscribers only
+                <option value=2 <?php if($sms_rtn_updates==2) echo 'selected';?>>To ALL phone numbers
+              </select>&nbsp; Return shipment acceptance
+            </div>
           </td>
         </tr>
-        <tr>
+        <tr class='tracking'>
           <td nowrap style='vertical-align:text-top'>SMS Requirements</td>
           <td>
-            <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> A <a href='https://dashboard.messagebird.com/en/sign-up?signup_source_id=157' target='_blank'>MessageBird account</a> must be configured. Add a MessageBird number & API keys in the next section.</div>
+            <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> To enable SMS, a <a href='https://dashboard.messagebird.com/en/sign-up?signup_source_id=157' target='_blank'>MessageBird account</a> must be configured. Add a MessageBird number & API keys in the next section.</div>
             <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> Record opt ins as sms_sb_[phone_number] in options table when using the "Subscribers Only" option.</div>
             <div><span class='dashicons dashicons-warning' style='color:#207cb0'></span> Opt out end point for email and SMS is <?php echo $site_url; ?>/?espb_unsubscribe={email / 10 digit phone}.</div>
           </td>
         </tr>
-        <tr>
+        <tr class='tracking'>
           <td nowrap style='vertical-align:text-top'>MessageBird API</td>
           <td>
             <input type='tel' name='mb_phone' title='MessageBird 10 Digit Phone Number 123-456-7899' placeholder='MessageBird Phone' pattern='[0-9\-]{10,12}' value='<?php echo $mb_phone;?>'><br>
-            
+
             <?php if(!empty($mb_dev_key.$mb_prod_key)) { ?>
               <div id='mb_keys'>
                 <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxxxxxxxxxxxxxxxxxx<?php echo substr($mb_dev_key,-5);?>'> 
@@ -713,44 +792,67 @@ function espb_admin() {
           </td>
         </tr>
       </table>
-      
+
       <?php echo wp_nonce_field('config_shipping','pb_config_shipping');?>
+      <input type='hidden' id='pb_tab' name='tab'>
       <input type='submit' class='page-title-action' style='margin:1em 0;padding:1em 2em' value='Save'>
     </form>
     <a href='update-core.php' class='page-title-action button' style='margin:1em 0'>Check for Updates</a>
 
     <?php echo espb_inc_js('');?>
-    <script type='text/javascript'>
+    <script>
+      pb_tab('<?php if(isset($_REQUEST['tab'])) echo $_REQUEST['tab']; else echo 'setup';?>');
       var m_inc=1;
       function pb_enable_carrier(carrier,checked) {
         var fct=<?php echo $f_ct;?>; 
-        var c=getE('carrier_'+carrier);
-        var cnfg=getE('config_'+carrier);
+        var c=pb_getE('carrier_'+carrier);
+        var cnfg=pb_getEC('config_'+carrier);
         if(checked>0) {
           c.value=1;
-          if(fct>0) cnfg.style.display='table-row';
+          if(fct>0) for(var i=0; i<cnfg.length; i++) {cnfg[i].style.display='table-cell';}
         } else {
           c.value=0;
-          cnfg.style.display='none';
+          for(var i=0; i<cnfg.length; i++) {cnfg[i].style.display='none';}
         }
       }
-      
+
       function pb_checkbox(id,checked) {
         if(!id) return;
         if(checked>0) id.value=1; else id.value=0;
       }
-      
-      function pb_toggle_quote(ck) {
-        if(ck) pb_shp.style.display=pb_mtd.style.display=pb_sdf.style.display='table-row'; else pb_shp.style.display=pb_mtd.style.display=pb_sdf.style.display='none';
+
+      function pb_toggle_quote() {
+        var ck=pb_getE('cart_quote').checked;
+        var trs=document.querySelectorAll('#pb_admin tr.checkout');
+        trs.forEach((tr,idx)=>{
+          if(idx>1) {
+            if(ck) {tr.style.opacity=1;tr.style.pointerEvents='auto';}
+            else {tr.style.opacity=0.3;tr.style.pointerEvents='none';}
+          }
+        });
       }
+      <?php if(empty($quote)) echo 'pb_toggle_quote();';?>
+
+      function pb_toggle_ntf() {
+        var s=pb_getE('fetch_freq');
+        var sel=s.options[s.selectedIndex].value;
+        var trs=document.querySelectorAll('#pb_admin tr.tracking');
+        trs.forEach((tr,idx)=>{
+          if(idx>0) {
+            if(sel>0) {tr.style.opacity=1;tr.style.pointerEvents='auto';}
+            else {tr.style.opacity=0.3;tr.style.pointerEvents='none';}
+          }
+        });
+      }
+      <?php if($fetch_freq<0) echo 'pb_toggle_ntf();';?>
 
       function pb_add_item(a,p,t) {
-        var m=getE(t+'_0');
+        var m=pb_getE(t+'_0');
         if(a=='remove') {if(m.id!==p.id && confirm('Are you sure you want to delete this item?')) pb_remove(p); return false;}
         var i=document.createElement('div');
         m_inc++;
         i.id=t+'_'+m_inc;
-        i.innerHTML=m.innerHTML;//.replace('s-insert','s-remove');
+        i.innerHTML=m.innerHTML;
         i.style.opacity=0;
         m.parentElement.append(i);
         i.lastElementChild.style.display='block';

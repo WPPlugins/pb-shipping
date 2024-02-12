@@ -61,7 +61,7 @@ function espb_queue() {
   $report=$override=$delete_link='';
   if($report_type=='reship') {
     $override='&override=1';
-    if(current_user_can('edit_shop_orders')) $delete_link=" <a class='dashicons dashicons-dismiss pb_remove' title='Remove from queue' onclick=\"if(confirm('Are you sure you want to remove this order from the queue?')) {getE('action').value=1;getE('order_id').value=[order];pb_remove(this.parentElement.parentElement);getE('pb_reship').submit();pb_load_animation();}\"></a>";
+    if(current_user_can('edit_shop_orders')) $delete_link=" <a class='dashicons dashicons-dismiss pb_remove' title='Remove from queue' onclick=\"if(confirm('Are you sure you want to remove this order from the queue?')) {pb_getE('action').value=1;pb_getE('order_id').value=[order];pb_remove(this.parentElement.parentElement);pb_getE('pb_reship').submit();pb_load_animation();}\"></a>";
   }
   elseif($report_type=='variation') $product_id='variation_id';
   if(function_exists('amz_order_product')) $import_order='wp_import_order_product_lookup'; else $import_order='wp_wc_order_product_lookup';
@@ -234,21 +234,19 @@ function espb_queue() {
         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=2.0">
         <meta name='robots' content='noindex,nofollow'>
         <meta http-equiv='refresh' content='120;?page=pb-queue'>
-      </head>
-      
-      <script type='text/javascript'>
-        function pb_qicon(msg=0) {
-          pb_url='<?php echo $url=plugins_url();?>';
-          if(<?php if(empty($report)) echo 0; else echo 1;?>>0) pb_url+='/pb-shipping/assets/icon-msg.png'; else pb_url+='/pb-shipping/assets/icon-256x256.png';
-          links=document.getElementsByTagName("link");
-          if(links) {
-            for (var i=0; i<links.length; i++) if(links[i].getAttribute('rel')=='icon') links[i].href=pb_url;
+        <script type='text/javascript'>
+          function pb_qicon(msg=0) {
+            pb_url='<?php echo $url=plugins_url();?>';
+            if(<?php if(empty($report)) echo 0; else echo 1;?>>0) pb_url+='/pb-shipping/assets/icon-msg.png'; else pb_url+='/pb-shipping/assets/icon-256x256.png';
+            links=document.getElementsByTagName("link");
+            if(links) {
+              for (var i=0; i<links.length; i++) if(links[i].getAttribute('rel')=='icon') links[i].href=pb_url;
+            }
           }
-        }
-        pb_qicon();
-      </script>
-
-      <?php echo espb_inc_css($color_scheme);?>
+          pb_qicon();
+        </script>
+        <?php echo espb_inc_css($color_scheme);?>
+      </head>
 
       <body>
       <div class='noprint' style='margin:0 1em 1em -1.5em'>
@@ -288,7 +286,7 @@ function espb_queue() {
 
           <?php if(current_user_can('view_woocommerce_reports')) {?>
             <div id='pb_option' style='display:inline-block;float:unset;vertical-align:top'>
-              <input type='button' style='float:unset;margin-right:.2em' value='Options' onclick="var pb_o=getE('pb_options'); if(pb_o.style.display=='inline-block') pb_o.style.display='none'; else {pb_o.style.display='inline-block';}">
+              <input type='button' style='float:unset;margin-right:.2em' value='Options' onclick="var pb_o=pb_getE('pb_options'); if(pb_o.style.display=='inline-block') pb_o.style.display='none'; else {pb_o.style.display='inline-block';}">
               <div id='pb_options' style='display:none'>
                 <input type='button' value='Reports' style='margin-right:.5em;float:none' onclick="open_pb_report();">
                 <?php if(current_user_can('manage_options')) {?><input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=pb-admin');?>')" value='Admin'>
@@ -300,10 +298,10 @@ function espb_queue() {
           <input type='button' value='Add to Queue / Reship' style='position:absolute;margin:0 .5em' id='reship_btn' onclick="show_reship();">
           <script type='text/javascript'>
             function show_reship() {
-              if(document.getElementById('pb_option')) getE('pb_option').style.display='none';
-              getE('reship_btn').style.display='none';
-              getE('reship').style.display='block';
-              getE('order_id').focus();
+              if(pb_getE('pb_option')) pb_getE('pb_option').style.display='none';
+              pb_getE('reship_btn').style.display='none';
+              pb_getE('reship').style.display='block';
+              pb_getE('order_id').focus();
             }
             function reship_reminder() {
               var dt=new Date();

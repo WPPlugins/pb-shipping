@@ -83,9 +83,10 @@ function espb_ship_order() {
     $height=number_format($width/2);
     $weight+=pb_box_weight($vol);
     
+    $weight=number_format($weight,1,'.','');
+    $sys_weight=$weight;
+    $sys_calc_weight="Sys: {$sys_weight}$weight_unit";
     $sys_calc_dim="Sys: $length x $width x $height";
-    $sys_weight=number_format($weight,1,'.','');
-    $sys_calc_weight="Sys: {$sys_weight}";
 
     // Cached DIMs
     if(!empty($cached_dim)) {
@@ -93,7 +94,7 @@ function espb_ship_order() {
       $width=$cached_dim[1];
       $height=$cached_dim[2]; $user_cached_dim="\nUser: $length x $width x $height";
       
-      $user_weight=$cached_dim[3]; $user_cached_weight="\nUser: {$user_weight}";
+      $user_weight=$cached_dim[3]; $user_cached_weight="\nUser: {$user_weight}$weight_unit";
       if(!isset($_POST['adj_product'])) if(($user_weight-$weight)>($weight*.335) || ($weight>$user_weight && abs($user_weight-$weight)>($weight*.1))) $user_cached_alert="if(confirm('The system weight for combined product is {$sys_weight}$weight_unit, vs {$user_weight}$weight_unit user input.\\nWould you like to use to system weight?')) {parcel_weight.value='$sys_weight';parcel_weight.onchange();}";
       $weight=$user_weight;
     }
@@ -347,7 +348,7 @@ function espb_ship_order() {
             </div>
 
           <div><?php echo $product_list;?></div>
-          <?php if(!empty($slip_note)) echo "<div style='display:block;margin:1em 0'>$slip_note</div>";?>
+          <?php if(!empty($slip_note)) echo "<div style='display:block;margin:1em 0;white-space:pre-line'>$slip_note</div>";?>
           <br>
           <?php echo espb_reprint_slip($order_id,$tracking_number,$method,$user_id); ?>
         </div><?php 
@@ -385,7 +386,7 @@ function espb_ship_order() {
         <div class='module dest'>
         <?php if(isset($toAddress_err)) echo $toAddress_err; ?>
           <div class='title'>Destination</div>
-          <div style='float:right;<?php if(!isset($label_history) && empty($rtn)) echo "display:none;"; ?>'><input type='checkbox' name='return' <?php if(!empty($rtn)) echo 'checked';?> onclick="approve.classList.add('disabled');this.form.submit();"> Return Label</div>
+          <div style='float:right;<?php if(!isset($label_history) && empty($rtn) && !isset($_GET['override'])) echo "display:none;"; ?>'><input type='checkbox' name='return' <?php if(!empty($rtn)) echo 'checked';?> onclick="approve.classList.add('disabled');this.form.submit();"> Return Label</div>
           <input type='text' placeholder='Recipient' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $shipto;?>'>
           <input type='text' placeholder='Company' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $company;?>'><br>
           <div class='address <?php if($use_val_address<1 || empty($val_addressLines_1)) echo 'selected';?>' id='address_original' onclick="select_div(this.id,'address','use_val_address',0)">
@@ -421,10 +422,10 @@ function espb_ship_order() {
           <div id='sel_services' style='float:right;display:inline-grid;margin:0 1em'></div>
           <input type='hidden' name='services' id='services' value='<?php echo $services;?>'><br>
           <div style='position:absolute;margin:.8em 0 0 .5em;color:var(--txt_hl_clr)'>$</div><input type='number' name='ins_value' style='width:5em' placeholder='Ins' step='.01' value='<?php echo $ins_value;?>'>
-          <input type='number' name='weight' class='short' required pattern='[0-9]{.05,999}' placeholder='Weight' id='parcel_weight' step='.05' title='<?php echo $sys_calc_weight.$user_cached_weight;?>' value='<?php echo $weight;?>' onchange="getE('adj_weight').value=1;"> <div style='display:inline-block'><?php echo $weight_unit;?></div><br>
-          <input type='number' name='length' class='short' required pattern='[0-9]{.05,999}' placeholder='L' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $length;?>'  onchange="getE('adj_dim').value=1;">
-          <input type='number' name='width'  class='short' required pattern='[0-9]{.05,999}' placeholder='W'  step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $width;?>'  onchange="getE('adj_dim').value=1;">
-          <input type='number' name='height' class='short' required pattern='[0-9]{.05,999}'  placeholder='H' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $height;?>' onchange="getE('adj_dim').value=1;"> <div style='display:inline-block'>L W H (<?php echo $dim_unit;?>)</div>
+          <input type='number' name='weight' class='short' required pattern='[0-9]{.05,999}' placeholder='Weight' id='parcel_weight' step='.05' title='<?php echo $sys_calc_weight.$user_cached_weight;?>' value='<?php echo $weight;?>' onchange="pb_getE('adj_weight').value=1;"> <div style='display:inline-block'><?php echo $weight_unit;?></div><br>
+          <input type='number' name='length' class='short' required pattern='[0-9]{.05,999}' placeholder='L' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $length;?>'  onchange="pb_getE('adj_dim').value=1;">
+          <input type='number' name='width'  class='short' required pattern='[0-9]{.05,999}' placeholder='W'  step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $width;?>'  onchange="pb_getE('adj_dim').value=1;">
+          <input type='number' name='height' class='short' required pattern='[0-9]{.05,999}'  placeholder='H' step='1' title='<?php echo $sys_calc_dim.$user_cached_dim;?>' value='<?php echo $height;?>' onchange="pb_getE('adj_dim').value=1;"> <div style='display:inline-block'>L W H (<?php echo $dim_unit;?>)</div>
           <div onclick="product_list.value=this.innerHTML"><?php echo $product_list;?></div>
         </div>
         
@@ -432,7 +433,7 @@ function espb_ship_order() {
           <div class='module note'>".str_replace('|','<br>',str_replace('<br>','',$comments)).'</div>';}?>
 
         <div class='form_control'>
-          <input type='button' value='Options' onclick="var pb_o=getE('pb_options'); if(pb_o.style.display=='block') pb_o.style.display='none'; else {pb_o.style.display='block';location.hash='#pb_options';}">
+          <input type='button' value='Options' onclick="var pb_o=pb_getE('pb_options'); if(pb_o.style.display=='block') pb_o.style.display='none'; else {pb_o.style.display='block';location.hash='#pb_options';}">
           <?php echo wp_nonce_field('purchase_label','pb_purchase_label');?>
           <input type='hidden' name='product_list' id='product_list' value='<?php if(!empty($_POST['product_list'])) echo $product_list;?>'>
           <input type='hidden' name='adj_product' id='adj_product' value=',<?php echo $variation_cache;?>'>
@@ -457,7 +458,7 @@ function espb_ship_order() {
             <?php } ?>
             <br>
             <input type='button' value='Order' onclick="open_wc_order('<?php echo $order_id;?>','<?php echo $order_type;?>');">
-            <?php if(!isset($label_history)) { ?><input type='button' value='Packing Slip' onclick="tracking_number.value='0';override.value=1;submit_type.value=2;pb_load_animation();getE('pb_ship').submit();"><?php } ?>
+            <?php if(!isset($label_history)) { ?><input type='button' value='Packing Slip' onclick="tracking_number.value='0';override.value=1;submit_type.value=2;pb_load_animation();pb_getE('pb_ship').submit();"><?php } ?>
             <input type='button' value='Queue' onclick="open_pb_queue();">
             <?php if(current_user_can('view_woocommerce_reports')) {?><input type='button' value='Reports' onclick="open_pb_report();"><?php } ?>
             <?php if(current_user_can('manage_options')) {?>
@@ -484,7 +485,7 @@ function espb_ship_order() {
       
       if(!empty($user_cached_alert)) echo $user_cached_alert;
 
-      if(!empty($pending) || !empty($user_induction_zip)) echo "getE('pb_options').style.display='block';";
+      if(!empty($pending) || !empty($user_induction_zip)) echo "pb_getE('pb_options').style.display='block';";
       
       if(isset($_POST['submit_type45652811']) && isset($_POST['tracking_number']) && isset($_POST['tmp'])) {
         $tracking_number=sanitize_text_field($_POST['tracking_number']);
@@ -494,7 +495,7 @@ function espb_ship_order() {
           tmp.value='$tmp';
           submit_type.value=2;
           pb_load_animation();
-          getE('pb_ship').submit();";
+          pb_getE('pb_ship').submit();";
       }
 
       if(!empty($shipped) && $override<1) echo "setTimeout(function(){alert('Order previously shipped on $shipped.')},500); document.getElementById('override').value=1;";?>

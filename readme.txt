@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.4
-Stable tag: 3.3.0
+Stable tag: 4.0.0
 
 A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
@@ -30,6 +30,10 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 4.0.0 = * Redesigned setup interface. Expanded notification options. Optional default to origin behavior.
+= 3.3.4 = * Shipping reports improvements.
+= 3.3.3 = * Minor bug fixes. Compatibility with WC 8.5.
+= 3.3.2 = * Shipping reports improvements. Bug fix: weight calculation.
 = 3.3.0 = * Update for WC unit measure conversions. Compatibility with WC 8.4 and WC HPOS.
 = 3.2.16 = * Updates to available methods in live rate setup.
 = 3.2.15 = * Compatibility with WP 6.4, WC 8.2.
