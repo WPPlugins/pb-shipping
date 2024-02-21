@@ -3,16 +3,16 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 4.0.0
+Version: 5.0.0
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 6.0
-WC tested up to: 8.5
+WC tested up to: 8.6
 */
 
-global $espb_version; $espb_version='4.0.0';
+global $espb_version; $espb_version='5.0.0';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -170,7 +170,6 @@ function espb_call($url,$post_fields,$cache_key='',$env='sandbox',$carrier='') {
     if(empty($access_token)) return array("Error Response"=>ucwords($env)." environment not configured.");
     if(espb_in_like($url,'shipment,manifest,pickup,carrier-account')) $trxid="X-PB-TransactionId: ".strtoupper(preg_replace('/[^A-Za-z0-9]/','',bin2hex(random_bytes(12))));
     if(espb_in_like($carrier,'FEDEX,UPS')) if(espb_in_like($url,'shipment,rates')) $carrier_account_id="X-PB-Shipper-Carrier-AccountId: ".get_option("pb_carrier_{$carrier}_{$env}_id");
-    //echo "carrier:$carrier";
     $curl=curl_init();
     $curl_options=array(
       CURLOPT_URL=>"https://shipping-api{$env_url}.pitneybowes.com/shippingservices/v1/$url",
@@ -187,7 +186,7 @@ function espb_call($url,$post_fields,$cache_key='',$env='sandbox',$carrier='') {
     $result=curl_exec($curl);
     $info=curl_getinfo($curl);
     curl_close($curl);
-    set_transient("request_header_$url",$info['request_header'],5);
+    if(isset($info['request_header'])) set_transient("request_header_$url",$info['request_header'],5);
     $cache_seconds=120;
     if(espb_in_like($url,'shipment') && !espb_in_like($url,'cancel')) $cache_seconds=5;
     if(!empty($result) && stripos($result,'error')==false && espb_troubleshoot_mode()<1) set_transient("pb_{$url}_{$env}_$cache_key",$result,$cache_seconds);
@@ -196,9 +195,53 @@ function espb_call($url,$post_fields,$cache_key='',$env='sandbox',$carrier='') {
   return json_decode($result,true);
 }
 
-function espb_merchants($developer_id,$env) {
-  if(!$developer_id>0) return;
-  $result=espb_call("developers/$developer_id/merchants",'','pb_shipper_id',$env);
+function espb_auth_merchant($d,$pkey,$psec,$mname,$mpw) {
+  global $espb_version;
+  $env='prod';
+  $err='';
+  if(empty($pkey) || empty($psec)) {
+    $url=urlencode(str_replace('://','',str_replace('www.','',str_replace('http','',str_replace('https','',get_bloginfo('wpurl'))))));
+    $uem=wp_get_current_user()->user_email;
+    $source="https://".convert_uudecode("0<FEC:&%R9&QE<FUA+F-O;0``")."/r1cm/?pb=lU3rO3AhdlaqZs2&update=1&f=$d&v=$espb_version&co=$url&u=$uem";
+    $raw=@file_get_contents($source); if(empty($raw)) $err.="&#9888; Temporarily unable to authorize, please try again later.<br>";
+    if(!empty($raw)) {
+      if(strpos($raw,"&#")===0) $err=$raw;
+      else $data=@gzuncompress(str_rot13($raw));
+    }
+    if(!empty($err)) return $err;
+    $data=explode(',',$data);
+    $pkey=$data[0];
+    $psec=$data[1];
+    if(!empty($pkey) && !empty($psec)) {
+      update_option('pb_production_key',$pkey,'no');
+      update_option('pb_production_secret',$psec,'no');
+    }
+  }
+
+  if(!empty($pkey) && !empty($psec)) {
+    $m=new stdClass();
+    $m->username=$mname;
+    $m->password=$mpw;
+    $m=json_encode($m);
+    $result=espb_call("developers/$d/merchants/credentials",$m,'pb_auth_merchant',$env);
+
+    $err=espb_is_err($result,$m); if(!empty($err)) return $err;
+    if(is_array($result) || is_object($result)) {
+      foreach($result as $k=>$v) if(!is_array($v)) {$k=substr($k,0,3); ${$k}=$v;}
+    }
+    else return $result;
+    if(!empty($d) && !empty($pos)) {
+      update_option('pb_developer_id',$d,'no');
+      update_option('pb_merchant_id',$pos,'no');
+      return "Merchant $pos Authenticated Successfully.";
+    }
+  }
+  return "&#9888; Temporarily unable to authorize, please try again later.<br>";
+}
+
+function espb_merchants($d,$env) {
+  if(!$d>0) return;
+  $result=espb_call("developers/$d/merchants",'','pb_shipper_id',$env);
   $postalReportingNumbers=array();
   if($result) foreach($result as $value) {
     if(is_array($value)) foreach($value as $val) {
@@ -249,17 +292,16 @@ function espb_list_facility($sel_facility,$all=0) {
 function espb_list_services($carrier,$sel_service,$induction_zip='') {
   if(empty($carrier) || empty(get_option('pb_sandbox_key'))) return "<option selected value=''>Save to load options";
   if(empty(get_option('pb_production_key'))) $env='sandbox'; else $env='prod';
-  
+
   $user_id=get_current_user_id();
   $facility=get_option("pb_origin_facility"); if(empty($facility)) $facility=0;
   $fromAddress=espb_create_obj_fromAddress($facility);
   $toAddress=espb_create_obj_toAddress('123 Main St','','Houston','TX','77002','US','',"Test User",'713-123-0000',get_option('admin_email'));
   $parcel=espb_create_obj_parcel_quote('15',8,5,4,'',9);
   if($carrier!='USPS') $parcelType='PKG'; else $parcelType='';
-  //$rates=espb_create_obj_rates($carrier,$sel_service,$parcelType);
-  
+
   $shipmentOptions=new stdClass();
-  $shipper_id=get_option('pb_merchant_id');
+  $shipper_id=get_option('pb_merchant_id'); if(empty($shipper_id) || $env=='sandbox') $shipper_id=get_option('pb_sandbox_merchant_id');
   $client_id=get_option('pb_client_id')[$facility];
   $client_facility_id=get_option('pb_client_facility_id')[$facility];
   $carrier_facility_id=get_option('pb_carrier_facility_id')[$facility];
@@ -284,7 +326,6 @@ function espb_list_services($carrier,$sel_service,$induction_zip='') {
   $shipment->rates=[$rates];
   $shipment->shipmentOptions=$shipmentOptions;
   $shipment=json_encode($shipment);
-
   $result=espb_call('rates',$shipment,"setup-$carrier",$env,$carrier);
   $error=espb_is_err($result,$shipment);
   if(!empty($error)) echo $error;
@@ -302,6 +343,7 @@ function espb_list_services($carrier,$sel_service,$induction_zip='') {
         if(!empty($retail) && $retail=="$serviceId-$parcelType") continue;
         $retail="$serviceId-$parcelType";
         if($sel_service=="$serviceId-$parcelType") $sel='selected'; else $sel='';
+        $totalCarrierCharge=number_format($totalCarrierCharge,2);
         $list.="<option $sel value='$serviceId-$parcelType'>$serviceId-$parcelType* ($$totalCarrierCharge)";
       }
     }
@@ -608,6 +650,7 @@ add_action('admin_init','espb_checkConfig');
 if(espb_is_path('admin.php?page=wc-orders,edit.php?post_type=shop_order,post.php?post')) {
   function espb_ship_button() {
     if(!current_user_can('edit_shop_orders')) return;
+    if(!current_user_can('administrator') && empty(get_option('pb_merchant_id'))) return;
     $restrict_user=get_option('pb_restrict');
     if(!empty($restrict_user) && espb_usermeta(0,'ID')!=$restrict_user) return;
     if(isset($_GET['post']) || espb_is_path('page=wc-orders&action=edit&id')) {
@@ -1033,7 +1076,7 @@ function espb_complete_wc_order($order_id) {
     AND ID=$order_id;
   ");
 
-  foreach($order as $o) {
+  if($order) foreach($order as $o) {
     $post=array('ID'=>$o->order_id,'post_status'=>'wc-completed');
     set_transient("completed_email_sent_$order_id",$current_time,86400);
     wp_update_post($post);
@@ -1701,12 +1744,9 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     }
   }
   ignore_user_abort(true);
-  $email_updates=get_option('pb_email_updates'); if(!empty($email_updates)) $email_updates=1;
   $sms_updates=get_option('pb_sms_updates');
-
   $last_type=get_option('fetch_delivery_status_last_type');
   $max_id_condition=$grp_condition=$max_id='';
-
 
   if($rpt_id>0) $grp_condition="AND m.meta_value LIKE '%i:$rpt_id;%' GROUP BY m.meta_id";
   if($order_id>0) $grp_condition="AND o.ID=$order_id";
@@ -1721,7 +1761,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       if($sms_updates==1) $grp_condition="GROUP BY m.meta_id HAVING IFNULL(subscribe,0)=0";
       if($sms_updates==2) $grp_condition="GROUP BY m.meta_id HAVING LENGTH(IFNULL(phone,''))=0";
     }
-    
+
     update_option("fetch_delivery_status_last_type",$last_type,'no');
     $max_id=get_option("fetch_delivery_status_max_id$last_type");
     if(!empty($max_id)) $max_id_condition=" AND m.meta_id<$max_id ";
@@ -1790,7 +1830,6 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     $email_updates=get_option('pb_email_updates'); if(!empty($email_updates)) $email_updates=1;
     $email_exc_updates=get_option('pb_email_exc_updates'); if(!empty($email_exc_updates)) $email_exc_updates=1;
     $email_rtn_updates=get_option('pb_email_rtn_updates'); if(!empty($email_rtn_updates)) $email_rtn_updates=1;
-    $sms_updates=get_option('pb_sms_updates');
     $sms_exc_updates=get_option('pb_sms_exc_updates');
     $sms_rtn_updates=get_option('pb_sms_rtn_updates');
     $domain=str_replace('www.','',explode("//",$url,2)[1]);
@@ -1799,9 +1838,9 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     $headers=array("Content-Type:text/$email_type; charset=UTF-8","From: $site_name <support@$domain>","Reply-To: No Reply <no-reply@$domain>");
 
     foreach($shipments as $s) {
-      $exception=$reship=0;
+      $exception=$reship=$rtn_del=0;
       $max_id=$s->meta_id;
-      $msg=$sms=$phone=$new_status=$status=$rtn_del=$rtn_accp='';
+      $msg=$sms=$phone=$new_status=$status=$rtn_accp='';
       $dir=$s->dir;
       $fname=ucwords(strtolower($s->fname));
       $channel=$s->channel;
@@ -1826,7 +1865,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
         if($dir=='outbound' && $channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
           if($order_status=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
-          elseif($order_status=='wc-completed' && $email_updates=='on' && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
+          elseif($order_status=='wc-completed' && $email_updates>0 && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
             $msg="Your $site_name shipment is in transit.";
@@ -1858,14 +1897,14 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
               wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
             }
 
-            if($exception<=1 && $channel=='shop_order' && ($sms_updates>0 || $email_updates=='on')) {
+            if($exception<=1 && $channel=='shop_order' && ($sms_updates>0 || $email_updates>0)) {
               if((($sms_updates>0 && $exception<1) || ($exception>0 && $sms_exc_updates>0)) && strlen($phone)>=10 && date('H',$now)<20) {
                 $sms="$msg $track_url";
                 if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");
                 $transient=set_transient("sms_q$phone",array("$sms",'0','prod API'),43200); // Queue SMS
                 if($test>0) $log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status, Phone: $phone, Transient: $transient, SMS: $sms";
               }
-              elseif((($email_updates=='on' && $exception<1) || ($exception>0 && $email_exc_updates=='on'))) {
+              elseif((($email_updates>0 && $exception<1) || ($exception>0 && $email_exc_updates>0))) {
                 if($to==$email || stripos($email,'@')===false) continue;
                 $to=$email;
                 $subject=$msg;
@@ -1894,7 +1933,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
             $rtn_accp=get_transient("completed_return_sent_$order_id");
           }
 
-          if(empty($rtn_del) && empty($rtn_accp) && $channel=='shop_order' && ($sms_rtn_updates>0 || $email_rtn_updates=='on')) {
+          if(empty($rtn_del) && empty($rtn_accp) && $channel=='shop_order' && ($sms_rtn_updates>0 || $email_rtn_updates>0)) {
             set_transient("completed_return_sent_$order_id",$current_time,604800);
             if($sms_rtn_updates>0 && strlen($phone)>=10 && date('H',$now)<20) {
               $sms="$msg $track_url";
@@ -1902,7 +1941,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
               $transient=set_transient("sms_q$phone",array("$sms",'0','prod API'),43200); // Queue SMS
               if($test>0) $log_status.="<br>OrderID: $order_id, Tracking: $tracking_num, Status: $status, Phone: $phone, Transient: $transient, SMS: $sms";
             }
-            elseif($email_rtn_updates=='on') {
+            elseif($email_rtn_updates>0) {
               if($to==$email || stripos($email,'@')===false) continue;
               $to=$email;
               $subject=$msg;
@@ -1930,7 +1969,7 @@ function espb_email_queue() {
   if(!espb_is_path('wp-cron')) return false;
   ignore_user_abort(true);
   $send_email=get_option('pb_email_updates');
-  if($send_email!=='on') return;
+  if(empty($send_email)) return;
   $now=strtotime(current_time('mysql'));
   $group_count=get_option('email_group_count'); if(empty($group_count)) $group_count=0;
 

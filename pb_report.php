@@ -26,7 +26,23 @@ function espb_reports() {
   if(isset($_POST['filter_status'])) $filter_status=sanitize_text_field($_POST['filter_status']);
   if(isset($_GET['dlv_status'])) $dlv_status=intval($_GET['dlv_status']); 
   if(isset($_POST['finalize'])) $finalize=intval($_POST['finalize']);
-  if(isset($_POST['report_type'])) $report_type=sanitize_text_field($_POST['report_type']); else $report_type='manifest';
+  if(isset($_POST['report_type'])) $report_type=sanitize_text_field($_POST['report_type']);
+  else {
+    $pending=espb_r("
+      SELECT m.meta_id
+      FROM wp_posts o
+      JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped'
+      JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%'
+      WHERE o.post_type IN ('shop_order','import_order')
+      AND o.post_status IN ('wc-processing','wc-completed')
+      AND m.meta_value NOT LIKE '%\"cancel\"%'
+      AND m.meta_value NOT LIKE '%/inbound/%'
+      AND m.meta_value LIKE '%usps%'
+      AND m.meta_value NOT LIKE BINARY '%manifest%'
+      AND s.meta_value BETWEEN NOW()-INTERVAL 1 MONTH AND NOW()+INTERVAL 1 DAY
+      LIMIT 1;");
+    if($pending) $report_type='manifest'; else $report_type='history';
+  }
   if(isset($_POST['container_type'])) {$container_type=sanitize_text_field($_POST['container_type']);update_option("pb_default_container_type_$user_id",$container_type);} else $container_type=get_option("pb_default_container_type_$user_id");
   if(isset($_POST['special_instructions'])) $special_instructions=sanitize_text_field($_POST['special_instructions']);
   if(isset($_POST['min_label'])) $min_label=intval($_POST['min_label']);
@@ -39,7 +55,7 @@ function espb_reports() {
       update_post_meta($sorder_id,'_last_shipped',$sdate);
     }
   }
-  
+
   // Get Parameters
   if(isset($_GET['rpt_id'])) $rpt_id=intval($_GET['rpt_id']);
   if($dlv_status>0) espb_fetch_delivery_status($rpt_id);
@@ -59,7 +75,6 @@ function espb_reports() {
   }
   if($rpt_id<1) if($carrier!=='NEWGISTICS' && $report_type=='container') $report_type='manifest';
   if(isset($_POST['pickup'])) $pickup=sanitize_text_field($_POST['pickup']); else $pickup=0;
-
   $shipper_id=get_option('pb_merchant_id');
 
   // Update User Default Options
@@ -89,7 +104,7 @@ function espb_reports() {
       AND r.post_status!='trash'
       ORDER BY m.meta_id DESC;
     ");
-  
+
   } else {
     if(isset($_POST['offset'])) $offset=intval($_POST['offset']);
     if(isset($_POST['search_tracking'])) $search_tracking=sanitize_text_field($_POST['search_tracking']);
@@ -215,7 +230,7 @@ function espb_reports() {
           ,array('name'=>'CLIENT_ID','value'=>$client_id)
         ];
       }
-      
+
       if($carrier=='USPS') { // Schedule pickup, Request manifest from USPS
         $fromAddress=espb_create_obj_fromAddress($facility);
         $post_fields->fromAddress=$fromAddress;
@@ -240,7 +255,7 @@ function espb_reports() {
       }
 
       else { // Send to PB, Batch all Carriers
-        
+
         if($report_type=='container') {
           $post_fields->containerType=$container_type;
           $documents=new stdClass();
@@ -279,7 +294,6 @@ function espb_reports() {
   else if($rpt_id>0) $report="<div class='err'>No items exist.</div>";
   elseif($report_type=='history' && empty($search_tracking) && empty($filter_status)) $report="<div class='err'>Use tracking or status filter for more results.</div>";
   elseif(!empty($report_type)) $report="<div class='err'>All shipments complete.</div>"; 
-  
   ?>
 
     <!doctype html>
@@ -313,7 +327,7 @@ function espb_reports() {
 
       <form name='report' id='pb_report' method='post' accept-charset='UTF-8 ISO-8859-1' style='margin:1em 0' onsubmit="pb_load_animation();">
         <?php echo espb_report_history($rpt_id); ?>
-        
+
         <div class='module report'>
           <div class='title'>Report</div>
           <div style='margin-left:4px'>
@@ -384,7 +398,6 @@ function espb_reports() {
         </div>
 
       </form><?php }
-      
       echo espb_inc_js(''); ?>
     </body>
   </html><?php

@@ -206,7 +206,7 @@ function espb_ship_order() {
     //$weight=number_format($weight,0);
     $parcel=espb_create_obj_parcel($weight,$length,$width,$height,$services,$ins_value);
     $shipmentOptions=new stdClass();
-    $shipper_id=get_option('pb_merchant_id');
+    $shipper_id=get_option('pb_merchant_id'); if(empty($shipper_id) || $env=='sandbox') $shipper_id=get_option('pb_sandbox_merchant_id');
     $shipmentOptions=[array('name'=>'SHIPPER_ID','value'=>$shipper_id)];
     
     $client_id=get_option('pb_client_id')[$facility];
@@ -224,7 +224,6 @@ function espb_ship_order() {
     if(!empty($induction_zip)) if(substr("$facility_zip",0,5)==$induction_zip) $induction_zip='';
 
     if($carrier=='NEWGISTICS') { // Assign Facility
-      //$shipmentOptions=[array('name'=>'CLIENT_FACILITY_ID','value'=>$client_facility_id),array('name'=>'CARRIER_FACILITY_ID','value'=>$carrier_facility_id),array('name'=>'CLIENT_ID','value'=>$client_id),array('name'=>'SHIPPER_ID','value'=>$shipper_id)];
       array_push($shipmentOptions,array('name'=>'CLIENT_FACILITY_ID','value'=>$client_facility_id));
       array_push($shipmentOptions,array('name'=>'CARRIER_FACILITY_ID','value'=>$carrier_facility_id));
       array_push($shipmentOptions,array('name'=>'CLIENT_ID','value'=>$client_id));

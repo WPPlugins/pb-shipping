@@ -6,47 +6,55 @@ function espb_admin() {
   $site_url=site_url();
   $logo_url=espb_site_logo();
   $user_id=get_current_user_id();
+  $mname=$mpw=$mstatus='';
 
-  if(isset($_POST['developer_id']) && check_admin_referer('config_shipping','pb_config_shipping')) {
+  if(isset($_POST['sandbox_developer_id']) && check_admin_referer('config_shipping','pb_config_shipping')) {
     $developer_id=sanitize_text_field($_POST['developer_id']); update_option('pb_developer_id',$developer_id,'yes');
     $merchant_id=sanitize_text_field($_POST['merchant_id']); update_option('pb_merchant_id',$merchant_id,'no');
-    $sandbox_key=sanitize_text_field($_POST['sandbox_key']); if(!empty($sandbox_key)) update_option('pb_sandbox_key',$sandbox_key,'no');
-    $sandbox_secret=sanitize_text_field($_POST['sandbox_secret']); if(!empty($sandbox_secret)) update_option('pb_sandbox_secret',$sandbox_secret,'no');
-    if(isset($_POST['production_key'])) $production_key=sanitize_text_field($_POST['production_key']); if(!empty($production_key)) update_option('pb_production_key',$production_key,'no');
-    if(isset($_POST['production_secret'])) $production_secret=sanitize_text_field($_POST['production_secret']); if(!empty($production_secret)) update_option('pb_production_secret',$production_secret,'no');
+    if(isset($_POST['production_key'])) $pkey=sanitize_text_field($_POST['production_key']); if(!empty($pkey)) update_option('pb_production_key',$pkey,'no');
+    if(isset($_POST['production_secret'])) $psec=sanitize_text_field($_POST['production_secret']); if(!empty($psec)) update_option('pb_production_secret',$psec,'no');
+
+    $sdeveloper_id=sanitize_text_field($_POST['sandbox_developer_id']); update_option('pb_sandbox_developer_id',$sdeveloper_id,'yes');
+    $smerchant_id=sanitize_text_field($_POST['sandbox_merchant_id']); update_option('pb_sandbox_merchant_id',$smerchant_id,'no');
+    $skey=sanitize_text_field($_POST['sandbox_key']); if(!empty($skey)) update_option('pb_sandbox_key',$skey,'no');
+    $ssec=sanitize_text_field($_POST['sandbox_secret']); if(!empty($ssec)) update_option('pb_sandbox_secret',$ssec,'no');
+
+    if(isset($_POST['merchant_name'])) $mname=sanitize_text_field($_POST['merchant_name']);
+    if(isset($_POST['merchant_pw'])) $mpw=sanitize_text_field($_POST['merchant_pw']);
+    if(!empty($mname) && !empty($mpw) && !empty($sdeveloper_id) && empty($merchant_id)) $mstatus=espb_auth_merchant($sdeveloper_id,$pkey,$psec,$mname,$mpw);
 
     if(isset($_POST['client_id'])) {
       $client_id=array_map('sanitize_text_field',$_POST['client_id']);
-      $client_facility_id=array_map('sanitize_text_field',$_POST['client_facility_id']);
+      $cfac_id=array_map('sanitize_text_field',$_POST['client_facility_id']);
       $carrier_facility_id=array_map('sanitize_text_field',$_POST['carrier_facility_id']);
-      $client_facility_name=array_map('sanitize_text_field',$_POST['client_facility_name']);
-      $client_facility_type=array_map('sanitize_text_field',$_POST['client_facility_type']);
-      $client_facility_active=array_map('sanitize_text_field',$_POST['client_facility_active']);
-      $client_facility_address=array_map('sanitize_text_field',$_POST['client_facility_address']);
-      $client_facility_address2=array_map('sanitize_text_field',$_POST['client_facility_address2']);
-      $client_facility_city=array_map('sanitize_text_field',$_POST['client_facility_city']);
-      $client_facility_state=array_map('sanitize_text_field',$_POST['client_facility_state']);
-      $client_facility_zip=array_map('sanitize_text_field',$_POST['client_facility_zip']);
-      $client_facility_induction_zip=array_map('sanitize_text_field',$_POST['client_facility_induction_zip']);
-      $client_facility_country=array_map('sanitize_text_field',$_POST['client_facility_country']);
-      $client_facility_tel=array_map('sanitize_text_field',$_POST['client_facility_tel']);
-      $client_facility_email=array_map('sanitize_text_field',$_POST['client_facility_email']);
+      $cfac_name=array_map('sanitize_text_field',$_POST['client_facility_name']);
+      $cfac_type=array_map('sanitize_text_field',$_POST['client_facility_type']);
+      $cfac_active=array_map('sanitize_text_field',$_POST['client_facility_active']);
+      $cfac_address=array_map('sanitize_text_field',$_POST['client_facility_address']);
+      $cfac_address2=array_map('sanitize_text_field',$_POST['client_facility_address2']);
+      $cfac_city=array_map('sanitize_text_field',$_POST['client_facility_city']);
+      $cfac_state=array_map('sanitize_text_field',$_POST['client_facility_state']);
+      $cfac_zip=array_map('sanitize_text_field',$_POST['client_facility_zip']);
+      $cfac_induction_zip=array_map('sanitize_text_field',$_POST['client_facility_induction_zip']);
+      $cfac_country=array_map('sanitize_text_field',$_POST['client_facility_country']);
+      $cfac_tel=array_map('sanitize_text_field',$_POST['client_facility_tel']);
+      $cfac_email=array_map('sanitize_text_field',$_POST['client_facility_email']);
 
       update_option('pb_client_id',$client_id,'no');
-      update_option('pb_client_facility_id',$client_facility_id,'no');
+      update_option('pb_client_facility_id',$cfac_id,'no');
       update_option('pb_carrier_facility_id',$carrier_facility_id,'no');
-      update_option('pb_client_facility_name',$client_facility_name,'no');
-      update_option('pb_client_facility_type',$client_facility_type,'no');
-      update_option('pb_client_facility_active',$client_facility_active,'no');
-      update_option('pb_client_facility_address',$client_facility_address,'no');
-      update_option('pb_client_facility_address2',$client_facility_address2,'no');
-      update_option('pb_client_facility_city',$client_facility_city,'no');
-      update_option('pb_client_facility_state',$client_facility_state,'no');
-      update_option('pb_client_facility_zip',$client_facility_zip,'no');
-      update_option('pb_client_facility_induction_zip',$client_facility_induction_zip,'no');
-      update_option('pb_client_facility_country',$client_facility_country,'no');
-      update_option('pb_client_facility_tel',$client_facility_tel,'no');
-      update_option('pb_client_facility_email',$client_facility_email,'no');
+      update_option('pb_client_facility_name',$cfac_name,'no');
+      update_option('pb_client_facility_type',$cfac_type,'no');
+      update_option('pb_client_facility_active',$cfac_active,'no');
+      update_option('pb_client_facility_address',$cfac_address,'no');
+      update_option('pb_client_facility_address2',$cfac_address2,'no');
+      update_option('pb_client_facility_city',$cfac_city,'no');
+      update_option('pb_client_facility_state',$cfac_state,'no');
+      update_option('pb_client_facility_zip',$cfac_zip,'no');
+      update_option('pb_client_facility_induction_zip',$cfac_induction_zip,'no');
+      update_option('pb_client_facility_country',$cfac_country,'no');
+      update_option('pb_client_facility_tel',$cfac_tel,'no');
+      update_option('pb_client_facility_email',$cfac_email,'no');
     }
 
     $enabled_carriers=array_map('sanitize_text_field',$_POST['enabled_carriers']); update_option('pb_enabled_carriers',$enabled_carriers,'no');
@@ -112,49 +120,51 @@ function espb_admin() {
     }
   }
   $developer_id=get_option('pb_developer_id');
-  $merchant_id=get_option('pb_merchant_id');
-  $sandbox_key=get_option('pb_sandbox_key');
-  $sandbox_secret=get_option('pb_sandbox_secret');
-  $production_key=get_option('pb_production_key');
-  $production_secret=get_option('pb_production_secret');
+  $merchant_id=get_option('pb_merchant_id');//$merchant_id=123;
+  $pkey=get_option('pb_production_key');
+  $psec=get_option('pb_production_secret');
+  $sdeveloper_id=get_option('pb_sandbox_developer_id'); if(empty($sdeveloper_id)) {$sdeveloper_id=$developer_id; if(empty($sdeveloper_id)) $sdeveloper_id='94649849';update_option('pb_sandbox_developer_id',$sdeveloper_id,'yes');}
+  $smerchant_id=get_option('pb_sandbox_merchant_id'); if(empty($smerchant_id)) {$smerchant_id=$merchant_id; if(empty($smerchant_id)) $smerchant_id='3001807805';update_option('pb_sandbox_merchant_id',$smerchant_id,'no');}
+  $skey=get_option('pb_sandbox_key'); if(empty($skey)) {$skey='vvRgvpJ3T0QYTVaYolGbJFG9EovxCL11'; update_option('pb_sandbox_key',$skey,'no');}
+  $ssec=get_option('pb_sandbox_secret'); if(empty($ssec)) {$ssec='YFJeCpWqcoO8B9DH'; update_option('pb_sandbox_secret',$ssec,'no');}
   if(in_array('woocommerce/woocommerce.php',apply_filters('active_plugins',get_option('active_plugins')))) $wc_active=1; else $wc_active=0;
 
   $client_id=get_option('pb_client_id'); 
   if(empty($client_id)) {
     $client_id=array('NGST');
-    $client_facility_id=array('0093');
+    $cfac_id=array('0093');
     $carrier_facility_id=array('2594');
 
     $s=espb_store_data();
-    $client_facility_name[0]=$s[0]->store_name;
-    $client_facility_active[0]='1';
-    $client_facility_address[0]=$s[0]->address;
-    $client_facility_address2[0]=$s[0]->address_2;
-    $client_facility_city[0]=$s[0]->city;
-    if(!empty($s[0]->ctry_state)) $client_facility_state[0]=substr($s[0]->ctry_state,-2); else $client_facility_state[0]='';
-    $client_facility_zip[0]=$s[0]->zip;
-    $client_facility_induction_zip[0]=$s[0]->zip;
-    if(!empty($s[0]->ctry_state)) $client_facility_country[0]=substr($s[0]->ctry_state,0,2); else $client_facility_country[0]='';
-    $client_facility_tel[0]=$s[0]->tel;
-    $client_facility_email[0]=$s[0]->email;
+    $cfac_name[0]=$s[0]->store_name;
+    $cfac_active[0]='1';
+    $cfac_address[0]=$s[0]->address;
+    $cfac_address2[0]=$s[0]->address_2;
+    $cfac_city[0]=$s[0]->city;
+    if(!empty($s[0]->ctry_state)) $cfac_state[0]=substr($s[0]->ctry_state,-2); else $cfac_state[0]='';
+    $cfac_zip[0]=$s[0]->zip;
+    $cfac_induction_zip[0]=$s[0]->zip;
+    if(!empty($s[0]->ctry_state)) $cfac_country[0]=substr($s[0]->ctry_state,0,2); else $cfac_country[0]='';
+    $cfac_tel[0]=$s[0]->tel;
+    $cfac_email[0]=$s[0]->email;
   } else {
-    $client_facility_id=get_option('pb_client_facility_id');
+    $cfac_id=get_option('pb_client_facility_id');
     $carrier_facility_id=get_option('pb_carrier_facility_id');
-    $client_facility_name=get_option('pb_client_facility_name');
-    $client_facility_type=get_option('pb_client_facility_type');
-    $client_facility_active=get_option('pb_client_facility_active');
-    $client_facility_address=get_option('pb_client_facility_address');
-    $client_facility_address2=get_option('pb_client_facility_address2');
-    $client_facility_city=get_option('pb_client_facility_city');
-    $client_facility_state=get_option('pb_client_facility_state');
-    $client_facility_zip=get_option('pb_client_facility_zip');
-    $client_facility_induction_zip=get_option('pb_client_facility_induction_zip');
-    $client_facility_country=get_option('pb_client_facility_country');
-    $client_facility_tel=get_option('pb_client_facility_tel');
-    $client_facility_email=get_option('pb_client_facility_email');
+    $cfac_name=get_option('pb_client_facility_name');
+    $cfac_type=get_option('pb_client_facility_type');
+    $cfac_active=get_option('pb_client_facility_active');
+    $cfac_address=get_option('pb_client_facility_address');
+    $cfac_address2=get_option('pb_client_facility_address2');
+    $cfac_city=get_option('pb_client_facility_city');
+    $cfac_state=get_option('pb_client_facility_state');
+    $cfac_zip=get_option('pb_client_facility_zip');
+    $cfac_induction_zip=get_option('pb_client_facility_induction_zip');
+    $cfac_country=get_option('pb_client_facility_country');
+    $cfac_tel=get_option('pb_client_facility_tel');
+    $cfac_email=get_option('pb_client_facility_email');
   }
 
-  $enabled_carriers=get_option('pb_enabled_carriers'); if(empty($enabled_carriers)) $enabled_carriers=array(1,1,0,0);
+  $enabled_carriers=get_option('pb_enabled_carriers'); if(empty($enabled_carriers) || empty($merchant_id)) $enabled_carriers=array(1,0,0,0);
   $white_label=get_option('pb_white_label'); if(!empty($white_label)) $white_label='checked';
   $white_label_url=get_option('pb_white_label_url');
   $slip_note=get_option('pb_slip_note');
@@ -196,14 +206,14 @@ function espb_admin() {
   if(isset($_POST['enabled_carriers'])) {
     // Register FedEx Account
     if($enabled_carriers[2]>0 && !empty($carrier_fedex[0])) {
-      if($_POST['register_fedex_prod']>0 && empty($carrier_fedex_prod_id) && !empty($production_key)) $error.=espb_register_carrier('FEDEX',$carrier_fedex,'prod',$carrier_fedex_ver);
-      if($_POST['register_fedex_sandbox']>0 && empty($carrier_fedex_sandbox_id) && !empty($sandbox_key)) $error.=espb_register_carrier('FEDEX',$carrier_fedex,'sandbox',$carrier_fedex_ver);
+      if($_POST['register_fedex_prod']>0 && empty($carrier_fedex_prod_id) && !empty($pkey)) $error.=espb_register_carrier('FEDEX',$carrier_fedex,'prod',$carrier_fedex_ver);
+      if($_POST['register_fedex_sandbox']>0 && empty($carrier_fedex_sandbox_id) && !empty($skey)) $error.=espb_register_carrier('FEDEX',$carrier_fedex,'sandbox',$carrier_fedex_ver);
     }
     
     // Register UPS Account
     if($enabled_carriers[3]>0 && !empty($carrier_ups[0])) {
-      if($_POST['register_ups_prod']>0 && empty($carrier_ups_prod_id) && !empty($production_key)) $error.=espb_register_carrier('UPS',$carrier_ups,'prod',$carrier_ups_ver);
-      if($_POST['register_ups_sandbox']>0 && empty($carrier_ups_sandbox_id) && !empty($sandbox_key)) $error.=espb_register_carrier('UPS',$carrier_ups,'sandbox',$carrier_ups_ver);
+      if($_POST['register_ups_prod']>0 && empty($carrier_ups_prod_id) && !empty($pkey)) $error.=espb_register_carrier('UPS',$carrier_ups,'prod',$carrier_ups_ver);
+      if($_POST['register_ups_sandbox']>0 && empty($carrier_ups_sandbox_id) && !empty($skey)) $error.=espb_register_carrier('UPS',$carrier_ups,'sandbox',$carrier_ups_ver);
     }
 
     $carrier_fedex_prod_id=get_option('pb_carrier_fedex_prod_id');
@@ -219,65 +229,61 @@ function espb_admin() {
     <br><br>
     <?php 
 
+    if(!empty($mstatus)) { ?> 
+      <div class='pb_alert' style='border-left:1em solid #00b42b'>
+        <?php echo $mstatus; ?>
+      </div>
+    <?php }
+
     if(!empty($error)) { ?> 
-      <div class='pb_alert' style='border-left:5px solid #d70080'>
+      <div class='pb_alert' style='border-left:1em solid #d70080'>
         <?php echo $error; ?>
       </div>
     <?php }
 
     if($enabled_carriers[2]>0 && !empty($carrier_fedex[0])) 
-      if((empty($carrier_fedex_prod_id) && !empty($production_key)) || (empty($carrier_fedex_prod_id) && empty($carrier_fedex_sandbox_id) && !empty($sandbox_key))) { $error=1; ?> 
-      <div class='pb_alert' style='border-left:5px solid orange'>
+      if((empty($carrier_fedex_prod_id) && !empty($pkey)) || (empty($carrier_fedex_prod_id) && empty($carrier_fedex_sandbox_id) && !empty($skey))) { $error=1; ?> 
+      <div class='pb_alert' style='border-left:1em solid orange'>
         <span class='dashicons dashicons-warning'></span> FexEx Account Not Linked <a href='#config_carrier'>Provide your FedEx account information to complete setup</a>.
       </div>
     <?php }
 
     if($enabled_carriers[3]>0 && !empty($carrier_ups[0])) 
-      if((empty($carrier_ups_prod_id) && !empty($production_key)) || (empty($carrier_ups_sandbox_id) && !empty($sandbox_key))) { $error=1; ?> 
-      <div class='pb_alert' style='border-left:5px solid orange'>
+      if((empty($carrier_ups_prod_id) && !empty($pkey)) || (empty($carrier_ups_sandbox_id) && !empty($skey))) { $error=1; ?> 
+      <div class='pb_alert' style='border-left:1em solid orange'>
         <span class='dashicons dashicons-warning'></span> UPS Account Not Linked <a href='#config_carrier'>Provide your UPS account information to complete setup</a>.
       </div>
     <?php }
 
-    if(empty($developer_id)) { $error=1; ?> 
-      <div class='pb_alert' style='border-left:5px solid #d92593'>
-        <span class='dashicons dashicons-warning'></span> Pitney Bowes sandbox account (required):
-        <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'>
-          <a href='https://developerhub.shippingapi.pitneybowes.com/signup/new-account' target='_blank'><button>Register for free</button></a>
-          <br><a href='https://login2.pitneybowes.com/login?productId=shipperapplication&flow=v2' target='_blank'><button>Log In</button></a>
-        </div>
-        <br><span class="dashicons dashicons-editor-help"></span> <b>To upgrade from Sandbox to Production, Pitney Bowes may ask for the following:</b>
-        <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'>
-          <ul style='padding:0 2em'>
-            <li>Proof of registered business (Articles of Organization, Articles of Incorporation, Certificate of Formation, etc)
-            <li>EIN (Nine-digit number assigned by the Internal Revenue Service to business entities operating in the United States)
-            <li>Physical operating address
-            <li>Signed NDA (Provided by your Pitney Bowes representative)
-            <li>Business bank account and optional ACH setup
-          </ul>
-        </div>
-      </div>
-    <?php }
-    
+    if(empty($merchant_id)) {$error=1; 
+      if(empty($quote)) { ?> 
+        <div class='pb_alert' style='border-left:1em solid #d92593'>
+          <span class='dashicons dashicons-warning'></span> <b>Pitney Bowes Merchant Portal</b> <div style='display:inline-block;font-size:.9em'>(Required to purchase labels)</div><br>
+          <a href='https://www.pbshippingmerchant.pitneybowes.com/create/landingPage?developerID=<?php echo $sdeveloper_id;?>' target='_blank'><button>Get Started</button></a>
+        </div><?php 
+      }
+    }
+
     if($wc_active!==1) { $error=1; ?>
       <div class='notice notice-error' style='padding:1em'> WooCommerce install required: <a href='https://wordpress.org/plugins/woocommerce/' target='_blank'>Download for free</a> or <a href='plugins.php' target='_blank'>Activate</a>.</div>
     <?php } ?>
 
- 
-    <div class='pb_alert' style='border-left:5px solid #207cb0'>
+    <div class='pb_alert' style='border-left:1em solid #207cb0;width:max-content;white-space:nowrap'>
       <span class="dashicons dashicons-editor-help"></span> <b>Need help?</b><br>
-      <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'>
-        <span class="dashicons dashicons-arrow-right-alt2"></span> For help with your Pitney Bowes account, contact <a href='mailto:shippingapisupport@pb.com'>shippingapisupport@pb.com</a> or <a href='tel:1-855-393-8874'>1-855-393-8874</a><br>
-        <span class="dashicons dashicons-arrow-right-alt2"></span> For plugin questions or implementation, contact <a href='https://richardlerma.com/contact' target='_blank'>https://richardlerma.com/contact</a>
+      <div style='background:#fafafa;margin:1em;padding:1em 3em 1em 1em;border:1px solid #eee;'>
+        <ul style='list-style:none;padding:initial;'>
+          <li><span class="dashicons dashicons-arrow-right-alt2"></span> Pitney Bowes <a href='https://docs.shippingapi.pitneybowes.com/contact-us.html' target='_blank'>Technical Support</a><br>
+          <li><span class="dashicons dashicons-arrow-right-alt2"></span> Plugin Support <a href='https://richardlerma.com/contact' target='_blank'>RLDD</a><br>
+          <li><span class="dashicons dashicons-arrow-right-alt2"></span> Advanced<a href='#keys' onclick="pb_tab('keys')"> Setup Options</a>
+        </ul>
       </div>
     </div>
-    
-    <?php if(empty($error)) {
-      if(!empty($production_key.$production_secret)) $setup='Production'; else $setup='Sandbox'; ?>
-      <div class='pb_alert' style='border-left:5px solid #00b42b'><span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> <?php echo $setup;?> setup complete.<br>
+
+    <?php if(empty($error) && !empty($merchant_id)) { ?>
+      <div class='pb_alert' style='border-left:1em solid #00b42b'><span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> <b>Merchant Setup complete</b><br>
         <div style='background:#fafafa;margin:1em;padding:1em;border:1px solid #eee'><b>Begin shipping:</b><br><br>
           <div><span class="dashicons dashicons-groups" style='color:#b8b7b7'></span> Users with the WooCommerce privilege "edit_shop_orders" may print labels.</div>
-          <div><span class="dashicons dashicons-align-pull-left" style='color:#b8b7b7'></span> Find the "Ship Queue" menu under WooCommerce, or find the "Ship" button next to each order in the WooCommerce <a href='edit.php?post_type=shop_order' style='font-weight:bold;text-decoration:none'>order list</a></div>
+          <div><span class="dashicons dashicons-align-pull-left" style='color:#b8b7b7'></span> Find the "Ship Queue" menu under WooCommerce, or find the "Ship" button next to each order in the WooCommerce <a href='edit.php?post_type=shop_order' style='font-weight:bold;text-decoration:none'>Order List</a></div>
         </div>
       </div><?php 
     } ?>
@@ -286,7 +292,7 @@ function espb_admin() {
       .nav-tab{background:#e7e7eb}
       .nav-tab.nav_sel{background:#fff}
       .pb_req{margin-left:.2em;color:#d70080;font-weight:bold;font-size:1.3em}
-      .pb_alert{background:#fff;border:1px solid #ddd;padding:1em;margin-bottom:1em}
+      .pb_alert{background:#fff;border:1px solid #ddd;padding:1.5em;margin-bottom:1em}
       .pb_alert ul{list-style:circle;padding:revert}
       .dashicons{vertical-align:text-top;transform:scale(.8);color:#207cb0;cursor:pointer}
       .dashicons-image-rotate,.dashicons-remove{color:#d82626}
@@ -309,11 +315,12 @@ function espb_admin() {
       #pb_admin span.instr{padding:.3em 1em .3em .5em;margin:1em;background:#f1f9fd85;color:#787879;border:1px solid #ccc;border-radius:5px;vertical-align:middle}
       #pb_admin span.instr .dashicons-info-outline{pointer-events:none;color:#888}
       #pb_admin .items select[name="wc_method[]"]:first-of-type{color:#2271b1;font-weight:600;font-size:1.2em}
+      .keys input[type=search]{padding:.5em}
       .pb_alert .err{padding:1em;border:2px solid #eee;font-size:.9em}
       .pb_alert .req{max-height:1.8em;padding:.4em;font-size:.8em;overflow:hidden;outline:none;background:#0073aa;color:#fff;white-space:pre;-webkit-transition:all 1s;transition:all 1s}
       .pb_alert .req:focus{max-height:49em;overflow:auto}
       .pb_alert .req:before{content:'API Call Details:';display:block;font-weight:bold;font-size:1em;margin:0 0 1em .3em;cursor:pointer}
-      .pb_alert button{cursor:pointer;margin:.5em 0;padding:.5em;border:1px solid #ccc;background:#fff;border-radius:3px;appearance:none}
+      .pb_alert button{cursor:pointer;margin:.5em 0;padding:1em 5em;border:1px solid #ccc;background:#fff;border-radius:3px;appearance:none;width:-webkit-fill-available;max-width:20em}
       .pb_alert button:hover{background:#f1f9ff}
       .carrier_acct_id{background:#eee;opacity:.5}
       #config_FE .button,#config_UP .button{background:#fff;padding:.5em}
@@ -337,73 +344,100 @@ function espb_admin() {
     <br>
     <div id='pb_tabs' style='display:flex'>
       <a href='#!' class='nav-tab' onclick="pb_tab('setup')">Setup</a>
-      <a href='#!' class='nav-tab' onclick="pb_tab('checkout')">Checkout</a>
+      <a href='#!' class='nav-tab' onclick="pb_tab('checkout')">Cart Live Rates</a>
       <a href='#!' class='nav-tab' onclick="pb_tab('tracking')">Tracking</a>
-      <a href='#!' class='nav-tab' onclick="<?php if($error>0) echo "alert('Complete setup to enable the ship queue.'); return false;"; else echo 'open_pb_queue();';?>">Ship Queue</a>
-      <a href='#!' class='nav-tab' onclick="<?php if($error>0) echo "alert('Complete setup to access reports.'); return false;"; else echo 'open_pb_report();';?>">Reports</a>
-      
+      <a href='#!' class='nav-tab' onclick="open_pb_queue();">Ship Queue</a>
+      <a href='#!' class='nav-tab' onclick="open_pb_report();">Reports</a>
+
     </div>
-    <form id='pb_admin' method='post' action='<?php echo admin_url('admin.php?page=pb-admin');?>'>
-      <table style='background:#fff;border:1px solid #ddd;padding:1em'>
-        <tr class='setup'>
-          <td nowrap>Developer ID<span class='pb_req'>*</span></td>
-          <td><input type='search' required pattern='[0-9]{7,9}' class='regular-text' name='developer_id' placeholder='Developer ID' title='8 Digit Developer ID' value='<?php echo $developer_id;?>'>
-          <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/account' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a></td></tr>
-        <tr class='setup'>
-          <td nowrap>Merchant ID<span class='pb_req'>*</span></td>
+    <form id='pb_admin' method='post' action='<?php echo admin_url('admin.php?page=pb-admin');?>' onchange="unsaved_changes=true;" onsubmit="unsaved_changes=false;">
+      <table style='background:#fff;border:1px solid #ddd;padding:1em;width:-webkit-fill-available;max-width:90em'>
+
+        <tr class='<?php if(empty($merchant_id)) echo 'setup keys'; else echo 'keys'; ?>'>
+          <td nowrap style='vertical-align:top'>
+            <div style='margin-top:2em;font-weight:500;font-size:1.1em'>Merchant Portal Features</div>
+            <span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> Label Purchasing<br>
+            <span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> More accurate Live Rates<br>
+            <span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> Manage Carriers<br>
+            <span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span> Shipment Tracking<br>
+          </td>
           <td>
-            <input type='search' required pattern='[0-9]{10,12}' class='regular-text' name='merchant_id' placeholder='Merchant ID' title='10 Digit Merchant ID' value='<?php echo $merchant_id;?>'>
-            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a>
+            <div style='font-size:1.2em;color:#3e53a4;padding:2em 0;border-radius:5px;'>
+              <div class='pb_alert' style='float:left;margin-right:2em;background:#3e53a4;color:#fff;border-radius:5px;font-size:.8em'>
+                <div><img src='https://www.pbshippingmerchant.pitneybowes.com/assets/images/logo-white.svg'> <b>Merchant Portal</b></div>
+                <?php if(empty($merchant_id)) { ?><a href='https://www.pbshippingmerchant.pitneybowes.com/create/landingPage?developerID=<?php echo $sdeveloper_id;?>' target='_blank' style='display:block'><button>Get Started</button></a>
+                <?php } else { ?><button style='opacity:.8;pointer-events:none;font-size:1.1em;color:green'><span class='dashicons dashicons-yes-alt' style='color:#00bc2d'></span>Connected</button></a><?php } ?>
+                <a href='https://www.pbshippingmerchant.pitneybowes.com/login' target='_blank' style='display:block'><button>Log In</button></a>
+              </div>
+              <?php if(empty($merchant_id)) { ?>
+              <div style='float:left;width:min-content'>
+                <div style='white-space:nowrap'><b>1. Create your Pitney Bowes Merchant Account<br><br>2. Enter your Merchant Account credentials below</b></div>
+                <input type='search' class='regular-text' name='merchant_name' id='merchant_name' placeholder='Merchant Username' title='Merchant Username' value='<?php echo $mname;?>' autocomplete='false'><br>
+                <input type='search' class='regular-text' name='merchant_pw' id='merchant_pw' style='-webkit-text-security:disc' placeholder='Merchant Password' title='Merchant Password' value='<?php echo $mpw;?>' autocomplete='false'><br>
+                <div><span class="dashicons dashicons-editor-help"></span><span style='font-size:.7em'> By connecting your Merchant account, you agree to share support details, including email, url, and version number with developer (ID <?php echo $sdeveloper_id;?>). Credentials are used for initial authentication with Pitney Bowes and are not shared or saved to the database.</span></div>
+                <input type='submit' class='page-title-action' style='margin:1em 0 0;padding:1em 2em' value='Connect Account' onclick='unsaved_changes=false;'>
+              </div>
+              <?php } ?>
+            </div>
           </td>
         </tr>
-        <tr class='setup'>
-          <td nowrap>Sandbox API<span class='pb_req'>*</span></td><td>
-            <?php if(!empty($sandbox_key.$sandbox_secret)) { ?>
+
+        <tr class='keys' id='keys'>
+          <td nowrap>Sandbox<span class='pb_req'>*</span></td><td>
+
+            <input type='search' pattern='[0-9]{7,9}' class='regular-text' name='sandbox_developer_id' placeholder='Developer ID' title='8 Digit Developer ID' value='<?php echo $sdeveloper_id;?>'>
+            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/account' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a><br>
+
+            <input type='search' pattern='[0-9]{10,12}' class='regular-text' name='sandbox_merchant_id' placeholder='Merchant ID' title='10 Digit Merchant ID' value='<?php echo $smerchant_id;?>'>
+            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a><br>
+
+            <?php if(!empty($skey.$ssec)) { ?>
               <div id='sandbox_keys'>
-                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxxxxxxxxxxxxxxxxxx<?php echo substr($sandbox_key,-5);?>'> 
-                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxx<?php echo substr($sandbox_secret,-5);?>' autocomplete='off'>
-                <a onclick="sandbox_keys.style.display='none';sandbox_key_input.style.display='block';sandbox_key.required=true;sandbox_secret.required=true;" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Replace Keys</a>
+                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxxxxxxxxxxxxxxxxxx<?php echo substr($skey,-5);?>'>
+                <a onclick="sandbox_keys.style.display='none';sandbox_key_input.style.display='block';sandbox_key.required=true;sandbox_secret.required=true;" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Replace Keys</a><br>
+                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxx<?php echo substr($ssec,-5);?>' autocomplete='off'>
               </div>
-            <?php $display_sandbox='none'; $req_sandbox=''; } else {$display_sandbox='block'; $req_sandbox='required';} ?>
+            <?php $display_sandbox='none';} else $display_sandbox='block'; ?>
               <div id='sandbox_key_input' style='display:<?php echo $display_sandbox;?>'>
-                <input type='search' pattern='[A-Za-z0-9]{30,50}' <?php echo $req_sandbox;?> class='regular-text' name='sandbox_key' id='sandbox_key' placeholder='Sandbox Key' title='Sandbox Key' value=''> 
-                <input type='search' pattern='[A-Za-z0-9]{16,29}' <?php echo $req_sandbox;?> class='regular-text' name='sandbox_secret' id='sandbox_secret' style='-webkit-text-security:disc' placeholder='Sandbox Secret' title='Sandbox Secret' value='' autocomplete='off'>
-                <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/api-keys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a>
+                <input type='search' pattern='[A-Za-z0-9]{30,50}' class='regular-text' name='sandbox_key' id='sandbox_key' placeholder='Sandbox Key' title='Sandbox Key' value=''>
+                <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/api-keys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a><br>
+                <input type='search' pattern='[A-Za-z0-9]{16,29}' class='regular-text' name='sandbox_secret' id='sandbox_secret' style='-webkit-text-security:disc' placeholder='Sandbox Secret' title='Sandbox Secret' value='' autocomplete='off'>
               </div>
           </td>
         </tr>
-        <?php if(!empty($developer_id)) { ?>
-        <tr class='setup'>
-          <td nowrap>Production API</td><td>
-            <?php if(!empty($production_key.$production_secret)) { ?>
+
+        </tr>
+        <tr class='keys'>
+          <td nowrap>Production</td><td>
+
+            <input type='search' pattern='[0-9]{7,9}' class='regular-text' name='developer_id' placeholder='Developer ID' title='8 Digit Developer ID' value='<?php echo $developer_id;?>'>
+            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/account' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a><br>
+
+            <input type='search' pattern='[0-9]{10,12}' class='regular-text' name='merchant_id' placeholder='Merchant ID' title='10 Digit Merchant ID' value='<?php echo $merchant_id;?>'>
+            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a><br>
+
+            <?php if(!empty($pkey.$psec)) { ?>
               <div id='production_keys'>
-                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxxxxxxxxxxxxxxxxxx<?php echo substr($production_key,-5);?>'> 
-                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxx<?php echo substr($production_secret,-5);?>' autocomplete='off'>
-                <a onclick="production_keys.style.display='none';production_key_input.style.display='block';production.required=true;production_secret.required=true;" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Replace Keys</a>
+                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxxxxxxxxxxxxxxxxxx<?php echo substr($pkey,-5);?>'>
+                <a onclick="production_keys.style.display='none';production_key_input.style.display='block';production.required=true;production_secret.required=true;" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Replace Keys</a><br>
+                <input type='search' readonly class='regular-text' style='pointer-events:none' value='xxxxxxxxxxx<?php echo substr($psec,-5);?>' autocomplete='off'>
               </div>
             <?php $display_production='none'; } else $display_production='block'; ?>
               <div id='production_key_input' style='display:<?php echo $display_production;?>'>
-                <input type='search' pattern='[A-Za-z0-9]{30,50}' class='regular-text' name='production_key' id='production_key' placeholder='Production Key' title='Production Key' value=''> 
-                <input type='search' pattern='[A-Za-z0-9]{16,29}' class='regular-text' name='production_secret' id='production_secret' style='-webkit-text-security:disc' placeholder='Production Secret' title='Production Secret' value='' autocomplete='off'>
+                <input type='search' pattern='[A-Za-z0-9]{30,50}' class='regular-text' name='production_key' id='production_key' placeholder='Production Key' title='Production Key' value=''>
                 <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/api-keys' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your API Keys</a><br>
-
-                <div class='pb_alert' style='border-left:5px solid #d92593'>
-                  <a href='https://developerportal.pitneybowes.com/upgrade/shipping' target='_blank'><span class="dashicons dashicons-info-outline"></span> Done testing?<div style='margin:1em 0 0'>Contact a PB representative at shippingapisupport@pb.com to obtain production keys.</div></a>
-                  <br><br>The following items are required to upgrade from a Sandbox account to Production:
-                  <ul>
-                    <li>Proof of registered business (Articles of Organization, Articles of Incorporation, Certificate of Formation, etc)
-                    <li>EIN (Nine-digit number assigned by the Internal Revenue Service to business entities operating in the United States)
-                    <li>Physical operating address
-                    <li>Signed NDA (Provided by your Pitney Bowes representative)
-                    <li>Business bank account and optional ACH setup
-                  </ul>
-                </div>
+                <input type='search' pattern='[A-Za-z0-9]{16,29}' class='regular-text' name='production_secret' id='production_secret' style='-webkit-text-security:disc' placeholder='Production Secret' title='Production Secret' value='' autocomplete='off'>
               </div>
           </td>
         </tr>
-        <?php } ?>
-        <tr class='setup'><td colspan='2'></td></tr>
-        
+
+        <tr class='keys'>
+          <td nowrap>Developer Account (optional)</td><td>
+          <a href='https://developerhub.shippingapi.pitneybowes.com/signup/new-account' target='_blank' class='button'>Register for Pitney Bowes Developer Hub</a>
+        </tr>
+
+        <tr class='keys'><td colspan='2'></td></tr>
+
         <tr class='setup'>
           <td nowrap style='vertical-align:text-top'>Origin Facilities<span class='pb_req'>*</span></td>
           <td class='items'><?php
@@ -412,26 +446,26 @@ function espb_admin() {
             if($f_ct>0) while($i<$f_ct) { ?>
               <div id='facility_<?php echo $i;?>' class='facility'>
                 <input type='text' required name='client_id[]' placeholder='Client ID*' pattern="[0-9A-Z]{0,9}" title='Client ID (uppercase)' class='pb_ids' value="<?php if(isset($client_id[$i])) echo $client_id[$i];?>">
-                <input type='text' required name='client_facility_id[]' placeholder='Client Facility ID*' pattern="[0-9]{0,9}" title='Client Facility ID (Number)' class='pb_ids' value="<?php if(isset($client_facility_id[$i])) echo $client_facility_id[$i];?>">
+                <input type='text' required name='client_facility_id[]' placeholder='Client Facility ID*' pattern="[0-9]{0,9}" title='Client Facility ID (Number)' class='pb_ids' value="<?php if(isset($cfac_id[$i])) echo $cfac_id[$i];?>">
                 <input type='text' required name='carrier_facility_id[]' placeholder='Carrier Facility ID*' pattern="[0-9]{0,9}" title='Carrier Facility ID (Number)' class='pb_ids' value="<?php if(isset($carrier_facility_id[$i])) echo $carrier_facility_id[$i];?>"><br>
-                <input type='text' required name='client_facility_name[]' placeholder='Client Facility Name*' pattern='[A-Za-z0-9-() ]{2,20}' title='Facility Name (20 char limit, no special characters)' value="<?php if(isset($client_facility_name[$i])) echo $client_facility_name[$i];?>">
+                <input type='text' required name='client_facility_name[]' placeholder='Client Facility Name*' pattern='[A-Za-z0-9-() ]{2,20}' title='Facility Name (20 char limit, no special characters)' value="<?php if(isset($cfac_name[$i])) echo $cfac_name[$i];?>">
                 <select required name='client_facility_type[]'>
                   <option value=''>Facility Type
-                  <option value='1' <?php if(isset($client_facility_type[$i])) if($client_facility_type[$i]>0) echo 'selected';?>>Residential
-                  <option value='0' <?php if(isset($client_facility_type[$i])) if($client_facility_type[$i]<1) echo 'selected';?>>Non-Residential
+                  <option value='1' <?php if(isset($cfac_type[$i])) if($cfac_type[$i]>0) echo 'selected';?>>Residential
+                  <option value='0' <?php if(isset($cfac_type[$i])) if($cfac_type[$i]<1) echo 'selected';?>>Non-Residential
                 </select>
                 
-                <input type='search' name='client_facility_induction_zip[]' title='5 Digit Induction Zipcode (If different from facility)' placeholder='Induction Zipcode' pattern='[0-9]{5}' value='<?php if(isset($client_facility_induction_zip[$i])) echo $client_facility_induction_zip[$i];?>'><br>
-                <input type='search' required name='client_facility_address[]' placeholder='Address' class='regular-text' value='<?php if(isset($client_facility_address[$i])) echo $client_facility_address[$i];?>'><br>
-                <input type='search' name='client_facility_address2[]' placeholder='Address Line 2' class='regular-text' value='<?php if(isset($client_facility_address2[$i])) echo $client_facility_address2[$i];?>'><br>
-                <input type='search' required name='client_facility_city[]' placeholder='City' pattern='[A-Za-z ]{2,50}'class='short regular-text' value='<?php if(isset($client_facility_city[$i])) echo $client_facility_city[$i];?>'>
-                <input type='search' required name='client_facility_state[]' title='2 Character State Code' placeholder='State' pattern='[A-Za-z]{2,2}' class='short regular-text' value='<?php if(isset($client_facility_state[$i])) echo $client_facility_state[$i];?>'>
-                <input type='search' required name='client_facility_zip[]' title='5-10 Digit Zipcode' placeholder='Zip' pattern='[0-9\-]{5,10}' class='short regular-text' value='<?php if(isset($client_facility_zip[$i])) echo $client_facility_zip[$i];?>'>
-                <input type='search' required name='client_facility_country[]' title='2 Character Country Code' placeholder='Country' pattern='[A-Za-z]{2,2}' class='short regular-text' value='<?php if(isset($client_facility_country[$i])) echo $client_facility_country[$i];?>'><br>
-                <input type='tel' required name='client_facility_tel[]' title='10 Digit Phone Number 123-456-7899' placeholder='Phone' pattern='[0-9\-]{10,12}' class='short regular-text' value='<?php if(isset($client_facility_tel[$i])) echo $client_facility_tel[$i];?>'>
-                <input type='email' required name='client_facility_email[]' title='Email' placeholder='Email' class='regular-text' value='<?php if(isset($client_facility_email[$i])) echo $client_facility_email[$i];?>'>
-                <input type='hidden' name='client_facility_active[]' value=<?php if($client_facility_active[$i]>0) echo 1; else echo 0;?>>
-                <input type='checkbox' <?php if($client_facility_active[$i]>0) echo 'checked';?> onclick="pb_checkbox(this.previousElementSibling,this.checked);"> Enable Ship From
+                <input type='search' name='client_facility_induction_zip[]' title='5 Digit Induction Zipcode (If different from facility)' placeholder='Induction Zipcode' pattern='[0-9]{5}' value='<?php if(isset($cfac_induction_zip[$i])) echo $cfac_induction_zip[$i];?>'><br>
+                <input type='search' required name='client_facility_address[]' placeholder='Address' class='regular-text' value='<?php if(isset($cfac_address[$i])) echo $cfac_address[$i];?>'><br>
+                <input type='search' name='client_facility_address2[]' placeholder='Address Line 2' class='regular-text' value='<?php if(isset($cfac_address2[$i])) echo $cfac_address2[$i];?>'><br>
+                <input type='search' required name='client_facility_city[]' placeholder='City' pattern='[A-Za-z ]{2,50}'class='short regular-text' value='<?php if(isset($cfac_city[$i])) echo $cfac_city[$i];?>'>
+                <input type='search' required name='client_facility_state[]' title='2 Character State Code' placeholder='State' pattern='[A-Za-z]{2,2}' class='short regular-text' value='<?php if(isset($cfac_state[$i])) echo $cfac_state[$i];?>'>
+                <input type='search' required name='client_facility_zip[]' title='5-10 Digit Zipcode' placeholder='Zip' pattern='[0-9\-]{5,10}' class='short regular-text' value='<?php if(isset($cfac_zip[$i])) echo $cfac_zip[$i];?>'>
+                <input type='search' required name='client_facility_country[]' title='2 Character Country Code' placeholder='Country' pattern='[A-Za-z]{2,2}' class='short regular-text' value='<?php if(isset($cfac_country[$i])) echo $cfac_country[$i];?>'><br>
+                <input type='tel' required name='client_facility_tel[]' title='10 Digit Phone Number 123-456-7899' placeholder='Phone' pattern='[0-9\-]{10,12}' class='short regular-text' value='<?php if(isset($cfac_tel[$i])) echo $cfac_tel[$i];?>'>
+                <input type='email' required name='client_facility_email[]' title='Email' placeholder='Email' class='regular-text' value='<?php if(isset($cfac_email[$i])) echo $cfac_email[$i];?>'>
+                <input type='hidden' name='client_facility_active[]' value=<?php if($cfac_active[$i]>0) echo 1; else echo 0;?>>
+                <input type='checkbox' <?php if($cfac_active[$i]>0) echo 'checked';?> onclick="pb_checkbox(this.previousElementSibling,this.checked);"> Enable Ship From
 
                 <a href='#!' onclick="pb_add_item('add',this.parentElement,'facility');"><span class='dashicons dashicons-insert'></span></a>
                 <a href='#!' onclick="pb_add_item('remove',this.parentElement,'facility');" <?php if($i<1) echo "style='display:none'";?>><span class='dashicons dashicons-remove'></span></a>
@@ -445,9 +479,11 @@ function espb_admin() {
           <td nowrap>Enabled Carriers</td>
           <td>
             <input type='checkbox' <?php if($enabled_carriers[0]>0) echo 'checked';?> onclick="pb_enable_carrier('US',this.checked);"> USPS<br>
-            <input type='checkbox' <?php if($enabled_carriers[1]>0) echo 'checked';?> onclick="pb_enable_carrier('PB',this.checked);"> Pitney Bowes<br>
-            <input type='checkbox' <?php if($enabled_carriers[2]>0) echo 'checked';?> onclick="pb_enable_carrier('FE',this.checked);"> FedEx<br>
-            <input type='checkbox' <?php if($enabled_carriers[3]>0) echo 'checked';?> onclick="pb_enable_carrier('UP',this.checked);"> UPS<br>
+            <span <?php if(empty($merchant_id)) echo "style='opacity:.5;pointer-events:none'";?>>
+              <input type='checkbox' <?php if($enabled_carriers[1]>0) echo 'checked';?> onclick="pb_enable_carrier('PB',this.checked);"> Pitney Bowes<br>
+              <input type='checkbox' <?php if($enabled_carriers[2]>0) echo 'checked';?> onclick="pb_enable_carrier('FE',this.checked);"> FedEx<br>
+              <input type='checkbox' <?php if($enabled_carriers[3]>0) echo 'checked';?> onclick="pb_enable_carrier('UP',this.checked);"> UPS<br>
+            </span>
 
             <input type='hidden' name='enabled_carriers[]' id='carrier_US' value=<?php echo $enabled_carriers[0];?>>
             <input type='hidden' name='enabled_carriers[]' id='carrier_PB' value=<?php echo $enabled_carriers[1];?>>
@@ -477,7 +513,7 @@ function espb_admin() {
               <span class='dashicons dashicons-yes-alt' id='carrier_fedex_sandbox_confirm' style='color:#00bc2d'></span> Sandbox registration complete.<br>
               <input type='search' class='carrier_acct_id regular-text' name='carrier_fedex_sandbox_id' id='carrier_fedex_sandbox_id' placeholder='Sandbox FedEx Carrier Account Id' value='<?php echo $carrier_fedex_sandbox_id;?>'> 
               <a onclick="if(confirm('Are you sure you want to delete the FedEx sandbox key?')) {carrier_fedex_sandbox_id.value='';carrier_fedex_sandbox_confirm.display='none';" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Remove Key</a><br><br>
-            <?php } else if(!empty($sandbox_key)) {?>
+            <?php } else if(!empty($skey)) {?>
               <input type='button' value='Submit FedEx Sandbox Registration' class='button' onclick='register_fedex_sandbox.value=1;this.form.submit();'>
             <?php }
 
@@ -485,7 +521,7 @@ function espb_admin() {
               <span class='dashicons dashicons-yes-alt' id='carrier_fedex_prod_confirm' style='color:#00bc2d'></span> Production registration complete.<br>
               <input type='search' class='carrier_acct_id regular-text' name='carrier_fedex_prod_id' placeholder='Production FedEx Carrier Account Id' value='<?php echo $carrier_fedex_prod_id;?>'> 
               <a onclick="if(confirm('Are you sure you want to delete the FedEx prod key?')) {carrier_fedex_prod_id.value='';carrier_fedex_prod_confirm.display='none';" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Remove Key</a><br><br>
-            <?php } else if(!empty($production_key)) {?>
+            <?php } else if(!empty($pkey)) {?>
               <input type='button' value='Submit FedEx Prod Registration' class='button' onclick='register_fedex_prod.value=1;this.form.submit();'>
             <?php } ?>
             
@@ -521,7 +557,7 @@ function espb_admin() {
               <span class='dashicons dashicons-yes-alt' id='carrier_ups_sandbox_confirm' style='color:#00bc2d'></span> Sandbox registration complete.<br>
               <input type='search' class='carrier_acct_id regular-text' name='carrier_ups_sandbox_id' id='carrier_ups_sandbox_id' placeholder='Sandbox UPS Carrier Account Id' value='<?php echo $carrier_ups_sandbox_id;?>'> 
               <a onclick="if(confirm('Are you sure you want to delete the UPS sandbox key?')) {carrier_ups_sandbox_id.value='';carrier_ups_sandbox_confirm.display='none';" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Remove Key</a><br><br>
-            <?php } else if(!empty($sandbox_key)) {?>
+            <?php } else if(!empty($skey)) {?>
               <input type='button' value='Submit UPS Sandbox Registration' class='button' onclick='register_ups_sandbox.value=1;this.form.submit();'>
             <?php }
 
@@ -529,7 +565,7 @@ function espb_admin() {
               <span class='dashicons dashicons-yes-alt' id='carrier_ups_prod_confirm' style='color:#00bc2d'></span> Production registration complete.<br>
               <input type='search' class='carrier_acct_id regular-text' name='carrier_ups_prod_id' placeholder='Production UPS Carrier Account Id' value='<?php echo $carrier_ups_prod_id;?>'> 
               <a onclick="if(confirm('Are you sure you want to delete the UPS prod key?')) {carrier_ups_prod_id.value='';carrier_ups_prod_confirm.display='none';" style='color:#d70080'><span class="dashicons dashicons-image-rotate"></span> Remove Key</a><br><br>
-            <?php } else if(!empty($production_key)) {?>
+            <?php } else if(!empty($pkey)) {?>
               <input type='button' value='Submit UPS Prod Registration' class='button' onclick='register_ups_prod.value=1;this.form.submit();'>
             <?php } ?><br>
 
@@ -586,7 +622,7 @@ function espb_admin() {
         </tr>
 
         <tr class='checkout'>
-          <td nowrap style='vertical-align:text-top;font-size:1.1em;font-weight:600;padding-top:3em;padding-bottom:3em;'>Live Rates in Cart</td>
+          <td nowrap style='vertical-align:text-top;font-size:1.1em;font-weight:600;padding-top:3em;padding-bottom:3em;'>Cart Live Rates</td>
           <td>
             <input type='checkbox' <?php echo $quote;?> name='quote' id='cart_quote' onchange="pb_toggle_quote()" style='zoom:1.5;'>&nbsp; If selected, cart will display live rates when a valid shipping address is captured.
           </td>
@@ -692,7 +728,7 @@ function espb_admin() {
         <tr class='checkout'>
           <td nowrap style='vertical-align:text-top'>Definitions</td>
           <td>
-           <div style='margin-bottom:2em'>Service quotes based on a 8x5x4 (LxWxH) 15oz box<?php if(isset($client_facility_name[$origin_facility])) echo ' from '.$client_facility_name[$origin_facility]; if(isset($client_facility_city[$origin_facility])) echo ' to '.$client_facility_city[$origin_facility];?>.</div>
+           <div style='margin-bottom:2em'>Service quotes based on a 8x5x4 (LxWxH) 15oz box<?php if(isset($cfac_name[$origin_facility])) echo ' from '.$cfac_name[$origin_facility]; if(isset($cfac_city[$origin_facility])) echo ' to '.$cfac_city[$origin_facility];?>.</div>
            <div style='float:left;background:#fff;padding:1em;border-radius:3px;margin-right:2em'>
               <div style='display:block;font-weight:600;font-size:1.05em;margin:.5em 1em 1.5em 0'>Service Definitions*</div>
               <a href='https://pe.usps.com/text/dmm300/Notice123.htm' target='_blank'><span class="dashicons dashicons-info-outline"></span> USPS</a><br>
@@ -795,7 +831,7 @@ function espb_admin() {
 
       <?php echo wp_nonce_field('config_shipping','pb_config_shipping');?>
       <input type='hidden' id='pb_tab' name='tab'>
-      <input type='submit' class='page-title-action' style='margin:1em 0;padding:1em 2em' value='Save'>
+      <input type='submit' class='page-title-action' style='margin:1em 0;padding:1em 2em' value='Save' onclick='unsaved_changes=false;'>
     </form>
     <a href='update-core.php' class='page-title-action button' style='margin:1em 0'>Check for Updates</a>
 
@@ -803,6 +839,13 @@ function espb_admin() {
     <script>
       pb_tab('<?php if(isset($_REQUEST['tab'])) echo $_REQUEST['tab']; else echo 'setup';?>');
       var m_inc=1;
+      var unsaved_changes=false;
+      var usc_interval=setInterval(function() {
+        if(document.readyState==='complete') {
+          clearInterval(usc_interval);
+          window.onbeforeunload=function(){return unsaved_changes ? 'If you leave this page you will lose unsaved changes.' : null;}
+      }},100);
+        
       function pb_enable_carrier(carrier,checked) {
         var fct=<?php echo $f_ct;?>; 
         var c=pb_getE('carrier_'+carrier);
@@ -847,6 +890,7 @@ function espb_admin() {
       <?php if($fetch_freq<0) echo 'pb_toggle_ntf();';?>
 
       function pb_add_item(a,p,t) {
+        unsaved_changes=true;
         var m=pb_getE(t+'_0');
         if(a=='remove') {if(m.id!==p.id && confirm('Are you sure you want to delete this item?')) pb_remove(p); return false;}
         var i=document.createElement('div');

@@ -290,7 +290,11 @@ function espb_queue() {
               <div id='pb_options' style='display:none'>
                 <input type='button' value='Reports' style='margin-right:.5em;float:none' onclick="open_pb_report();">
                 <?php if(current_user_can('manage_options')) {?><input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=pb-admin');?>')" value='Admin'>
-                <?php if(function_exists('amz_insert_orders')) {?><input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=amz_admin');?>')" value='Amazon API'><?php }} ?>
+                <?php if(function_exists('amz_insert_orders')) {?>
+                  <input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=amz_admin');?>')" value='Amazon API'>
+                  <input type='button' style='margin-right:.5em;float:none' onclick="window.open('<?php echo admin_url('options-general.php?page=amz_admin&tab=orders');?>')" value='Imported Orders'><?php 
+                  }
+                } ?>
               </div>
             </div>
           <?php } ?>
