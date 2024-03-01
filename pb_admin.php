@@ -21,7 +21,11 @@ function espb_admin() {
 
     if(isset($_POST['merchant_name'])) $mname=sanitize_text_field($_POST['merchant_name']);
     if(isset($_POST['merchant_pw'])) $mpw=sanitize_text_field($_POST['merchant_pw']);
-    if(!empty($mname) && !empty($mpw) && !empty($sdeveloper_id) && empty($merchant_id)) $mstatus=espb_auth_merchant($sdeveloper_id,$pkey,$psec,$mname,$mpw);
+    if(!empty($mname) && !empty($mpw) && empty($merchant_id)) {
+      if(!empty($developer_id)) $dev_id=$developer_id;
+      elseif(!empty($sdeveloper_id)) $dev_id=$sdeveloper_id;
+      if(!empty($dev_id)) $mstatus=espb_auth_merchant($dev_id,$pkey,$psec,$mname,$mpw);
+    }
 
     if(isset($_POST['client_id'])) {
       $client_id=array_map('sanitize_text_field',$_POST['client_id']);
@@ -229,11 +233,7 @@ function espb_admin() {
     <br><br>
     <?php 
 
-    if(!empty($mstatus)) { ?> 
-      <div class='pb_alert' style='border-left:1em solid #00b42b'>
-        <?php echo $mstatus; ?>
-      </div>
-    <?php }
+    if(!empty($mstatus)) echo "<div class='pb_alert' style='border-left:1em solid red'>$mstatus</div>";
 
     if(!empty($error)) { ?> 
       <div class='pb_alert' style='border-left:1em solid #d70080'>
@@ -315,6 +315,8 @@ function espb_admin() {
       #pb_admin span.instr{padding:.3em 1em .3em .5em;margin:1em;background:#f1f9fd85;color:#787879;border:1px solid #ccc;border-radius:5px;vertical-align:middle}
       #pb_admin span.instr .dashicons-info-outline{pointer-events:none;color:#888}
       #pb_admin .items select[name="wc_method[]"]:first-of-type{color:#2271b1;font-weight:600;font-size:1.2em}
+      #pb_admin input[type='submit']:hover,#dev_reg{background:#fff;color:#3e53a4}
+      #pb_admin input[type='submit'],#dev_reg:hover{color:#fff;background:#3e53a4}
       .keys input[type=search]{padding:.5em}
       .pb_alert .err{padding:1em;border:2px solid #eee;font-size:.9em}
       .pb_alert .req{max-height:1.8em;padding:.4em;font-size:.8em;overflow:hidden;outline:none;background:#0073aa;color:#fff;white-space:pre;-webkit-transition:all 1s;transition:all 1s}
@@ -330,9 +332,13 @@ function espb_admin() {
       function pb_tab(t) {
         pb_getE('pb_tab').value=t;
         var tre=document.querySelectorAll('#pb_admin tr');
-        tre.forEach(tr=>{var hasClass=tr.classList.contains(t);tr.style.display=hasClass?'table-row':'none';});
+        tre.forEach(tr=>{
+          var sel=tr.classList.contains(t);
+          if(tr.classList.contains('form_save')) sel=true;
+          tr.style.display=sel?'table-row':'none';
+        });
         var navItems=pb_getEC('nav-tab');
-        for(var i=0; i< navItems.length; i++) {
+        for(var i=0; i<navItems.length; i++) {
           var navItem=navItems[i];
           if(navItem.onclick) {
             isT=navItem.onclick.toString().includes("'"+t+"'");
@@ -372,10 +378,11 @@ function espb_admin() {
               <?php if(empty($merchant_id)) { ?>
               <div style='float:left;width:min-content'>
                 <div style='white-space:nowrap'><b>1. Create your Pitney Bowes Merchant Account<br><br>2. Enter your Merchant Account credentials below</b></div>
-                <input type='search' class='regular-text' name='merchant_name' id='merchant_name' placeholder='Merchant Username' title='Merchant Username' value='<?php echo $mname;?>' autocomplete='false'><br>
-                <input type='search' class='regular-text' name='merchant_pw' id='merchant_pw' style='-webkit-text-security:disc' placeholder='Merchant Password' title='Merchant Password' value='<?php echo $mpw;?>' autocomplete='false'><br>
-                <div><span class="dashicons dashicons-editor-help"></span><span style='font-size:.7em'> By connecting your Merchant account, you agree to share support details, including email, url, and version number with developer (ID <?php echo $sdeveloper_id;?>). Credentials are used for initial authentication with Pitney Bowes and are not shared or saved to the database.</span></div>
-                <input type='submit' class='page-title-action' style='margin:1em 0 0;padding:1em 2em' value='Connect Account' onclick='unsaved_changes=false;'>
+                <?php if(!empty($mstatus)) echo "<div class='pb_alert' style='border-left:1em solid red'>$mstatus</div>"; ?>
+                <input type='search' class='regular-text' name='merchant_name' id='merchant_name' placeholder='Account Email' title='Account Email' value='<?php echo $mname;?>' autocomplete='false'><br>
+                <input type='search' class='regular-text' name='merchant_pw' id='merchant_pw' style='-webkit-text-security:disc' placeholder='Account Password' title='Account Password' value='<?php echo $mpw;?>' autocomplete='false'><br>
+                <div><span class="dashicons dashicons-editor-help"></span><span style='font-size:.7em'> By connecting your Merchant account, you agree to share support details: email, url, and version with developer (ID <?php echo $sdeveloper_id;?>). Credentials are used for initial authentication with Pitney Bowes and are not shared or saved to the database.</span></div>
+                <input type='submit' class='page-title-action' style='padding:1em 2em' value='Connect Account' onclick='unsaved_changes=false;'>
               </div>
               <?php } ?>
             </div>
@@ -414,7 +421,7 @@ function espb_admin() {
             <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/account' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Developer ID</a><br>
 
             <input type='search' pattern='[0-9]{10,12}' class='regular-text' name='merchant_id' placeholder='Merchant ID' title='10 Digit Merchant ID' value='<?php echo $merchant_id;?>'>
-            <a href='https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a><br>
+            <a href='<?php if($developer_id==94649849) echo 'https://www.pbshippingmerchant.pitneybowes.com/accountinformation'; else echo 'https://developerhub.shippingapi.pitneybowes.com/shipping/associated-merchants';?>' target='_blank'><span class="dashicons dashicons-info-outline"></span> Find your Merchant ID</a><br>
 
             <?php if(!empty($pkey.$psec)) { ?>
               <div id='production_keys'>
@@ -433,7 +440,7 @@ function espb_admin() {
 
         <tr class='keys'>
           <td nowrap>Developer Account (optional)</td><td>
-          <a href='https://developerhub.shippingapi.pitneybowes.com/signup/new-account' target='_blank' class='button'>Register for Pitney Bowes Developer Hub</a>
+          <a id='dev_reg' href='https://developerhub.shippingapi.pitneybowes.com/signup/new-account' style='margin:1em 0' target='_blank' class='button'>Register for Pitney Bowes Developer Hub</a>
         </tr>
 
         <tr class='keys'><td colspan='2'></td></tr>
@@ -749,11 +756,10 @@ function espb_admin() {
           <td nowrap style='vertical-align:text-top;font-size:1.1em;font-weight:600;padding-top:3em;padding-bottom:3em;'>Track Shipments</td>
           <td>Fetch Frequency &nbsp;
             <select name='fetch_freq' id='fetch_freq' onchange="pb_toggle_ntf()">>
-              <option value=5 <?php if($fetch_freq==5) echo 'selected';?>>5 min
-              <option value=10 <?php if($fetch_freq==10) echo 'selected';?>>10 min
-              <option value=20 <?php if($fetch_freq==20) echo 'selected';?>>20 min
-              <option value=40 <?php if($fetch_freq==40) echo 'selected';?>>40 min
+              <option value=90 <?php if($fetch_freq==90) echo 'selected';?>>90 min
               <option value=60 <?php if($fetch_freq==60) echo 'selected';?>>60 min
+              <option value=30 <?php if(empty($fetch_freq) || $fetch_freq==30) echo 'selected';?>>30 min
+              <option value=10 <?php if($fetch_freq==10) echo 'selected';?>>10 min
               <option value=-1 <?php if($fetch_freq==-1) echo 'selected';?>>Off (not recommended)
             </select>
             <div style='display:inline-block'><span class='dashicons dashicons-warning' style='color:#207cb0'></span> A maximum of 50 updates are fetched at once. Each fetch alternates between subscribers and non-subscribers.</div>
@@ -827,13 +833,17 @@ function espb_admin() {
               </div>
           </td>
         </tr>
-      </table>
+        <tr class='form_save' style='background:#fff'>
+          <td colspan='2'>
+            <a href='update-core.php' target='_blank' class='page-title-action button' style='margin-top:3em'>Check for Updates</a>
+            <?php echo wp_nonce_field('config_shipping','pb_config_shipping');?>
+            <input type='hidden' id='pb_tab' name='tab'>
+            <input type='submit' class='page-title-action' style='padding:1em 8em;float:right' value='Save' onclick='unsaved_changes=false;'>
+          </td>
+        </tr>
 
-      <?php echo wp_nonce_field('config_shipping','pb_config_shipping');?>
-      <input type='hidden' id='pb_tab' name='tab'>
-      <input type='submit' class='page-title-action' style='margin:1em 0;padding:1em 2em' value='Save' onclick='unsaved_changes=false;'>
+      </table>
     </form>
-    <a href='update-core.php' class='page-title-action button' style='margin:1em 0'>Check for Updates</a>
 
     <?php echo espb_inc_js('');?>
     <script>

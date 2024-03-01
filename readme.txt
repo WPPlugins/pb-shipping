@@ -1,11 +1,11 @@
 === Enterprise Shipping for Pitney Bowes ===
 Contributors: rermis
-Tags: woocommerce, shipping, live rates, pitney bowes, label, ship
+Tags: woocommerce, shipping, live rates, pitney bowes, label
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.4
-Stable tag: 5.0.0
+Stable tag: 5.0.4
 
 A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
@@ -15,17 +15,17 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 ## Features
 &#9745;  **Print US Domestic Labels** by USPS, PB, FedEx or UPS
 
-&#9745; **Display Live Customizable Rates** in cart
+&#9745; **Live Customizable Rates** in cart
 
-&#9745; **Print Labels Directly** from WooCommerce orders
+&#9745; **Print Labels** directly from WooCommerce orders
 
 &#9745; **WooCommerce Shipment Tracking** Compatible
 
-&#9745; **Advanced Options** for US address validation and special services like insurance
+&#9745; **Advanced Options** for US address validation, insurance and special services
 
-&#9745; **Delivery Notifications**, for customers and admins, plus support for SMS
+&#9745; **Delivery Notifications** for customers and admins, plus support for SMS
 
-&#9745; **Pitney Bowes account required to purchase labels** (Registered business, business bank account and NDA)
+&#9745; **Pitney Bowes business account** required to purchase labels
 
 
 == Installation ==
@@ -36,6 +36,9 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 5.0.4 = * Minor setup improvements.
+= 5.0.3 = * Minor setup improvements. Revised fetch logic.
+= 5.0.1 = * Minor aesthetic improvements.
 = 5.0.0 = * Restructured account setup. Improved instructions.
 = 4.0.2 = * Minor improvements and readme updates.
 = 4.0.1 = * Report improvements. Notification bug fixes.

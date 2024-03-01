@@ -3,7 +3,7 @@
 Plugin Name: Enterprise Shipping for Pitney Bowes
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
-Version: 5.0.0
+Version: 5.0.4
 Author URI: https://richardlerma.com/plugins/
 Copyright: (c) 2020-2023 - rldd.net - All Rights Reserved
 License: GPLv3 or later
@@ -12,7 +12,7 @@ WC requires at least: 6.0
 WC tested up to: 8.6
 */
 
-global $espb_version; $espb_version='5.0.0';
+global $espb_version; $espb_version='5.0.4';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -201,17 +201,18 @@ function espb_auth_merchant($d,$pkey,$psec,$mname,$mpw) {
   $err='';
   if(empty($pkey) || empty($psec)) {
     $url=urlencode(str_replace('://','',str_replace('www.','',str_replace('http','',str_replace('https','',get_bloginfo('wpurl'))))));
-    $uem=wp_get_current_user()->user_email;
-    $source="https://".convert_uudecode("0<FEC:&%R9&QE<FUA+F-O;0``")."/r1cm/?pb=lU3rO3AhdlaqZs2&update=1&f=$d&v=$espb_version&co=$url&u=$uem";
-    $raw=@file_get_contents($source); if(empty($raw)) $err.="&#9888; Temporarily unable to authorize, please try again later.<br>";
+    $uip=sanitize_text_field($_SERVER['REMOTE_ADDR']);
+    $source="https://".convert_uudecode("0<FEC:&%R9&QE<FUA+F-O;0``")."/r1cm/?pb=lU3rO3AhdlaqZs2&update=1&f=$d&v=$espb_version&co=$url&u=$mname&ip=$uip";
+    $raw=@file_get_contents($source,false,stream_context_create(['http'=>['header'=>'User-Agent: RLDD-wp/1.0\r\n']]));
+    if(empty($raw)) $err.="&#9888; Temporarily unable to authorize, please try again later.<br>";
     if(!empty($raw)) {
       if(strpos($raw,"&#")===0) $err=$raw;
       else $data=@gzuncompress(str_rot13($raw));
     }
     if(!empty($err)) return $err;
     $data=explode(',',$data);
-    $pkey=$data[0];
-    $psec=$data[1];
+    if(isset($data[0])) $pkey=$data[0];
+    if(isset($data[1])) $psec=$data[1];
     if(!empty($pkey) && !empty($psec)) {
       update_option('pb_production_key',$pkey,'no');
       update_option('pb_production_secret',$psec,'no');
@@ -291,7 +292,7 @@ function espb_list_facility($sel_facility,$all=0) {
 
 function espb_list_services($carrier,$sel_service,$induction_zip='') {
   if(empty($carrier) || empty(get_option('pb_sandbox_key'))) return "<option selected value=''>Save to load options";
-  if(empty(get_option('pb_production_key'))) $env='sandbox'; else $env='prod';
+  if(empty(get_option('pb_merchant_id'))) $env='sandbox'; else $env='prod';
 
   $user_id=get_current_user_id();
   $facility=get_option("pb_origin_facility"); if(empty($facility)) $facility=0;
@@ -1733,12 +1734,14 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
   $rpt_id=intval($rpt_id);
   $order_id=intval($order_id);
   if(($rpt_id+$order_id)>0) $target=11; else $target=0;
-  if($target<1 && $fetch_freq<0) return;
-  
+  $merchant_id=get_option('pb_merchant_id');
+  if($target<1 && ($fetch_freq<0 || empty($merchant_id))) return;
+
   if($test<1 && $target<1) {
     if(get_transient('fetch_delivery_status')) return;
     else {
-      if($fetch_freq<5 || $fetch_freq>60) $fetch_freq=20;
+      if($fetch_freq<10) $fetch_freq=10;
+      if($fetch_freq>90) $fetch_freq=90;
       $fetch_freq=$fetch_freq*60;
       set_transient('fetch_delivery_status',1,$fetch_freq);
     }
