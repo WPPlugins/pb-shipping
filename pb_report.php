@@ -41,7 +41,7 @@ function espb_reports() {
       AND m.meta_value NOT LIKE BINARY '%manifest%'
       AND s.meta_value BETWEEN NOW()-INTERVAL 1 MONTH AND NOW()+INTERVAL 1 DAY
       LIMIT 1;");
-    if($pending) $report_type='manifest'; else $report_type='history';
+    if($pending) $report_type='manifest'; else $report_type='labels';
   }
   if(isset($_POST['container_type'])) {$container_type=sanitize_text_field($_POST['container_type']);update_option("pb_default_container_type_$user_id",$container_type);} else $container_type=get_option("pb_default_container_type_$user_id");
   if(isset($_POST['special_instructions'])) $special_instructions=sanitize_text_field($_POST['special_instructions']);
@@ -51,7 +51,7 @@ function espb_reports() {
     $sorder_id=intval($_POST['order_id']);
     $sdate=sanitize_text_field($_POST['sdate']);
     if($sorder_id>0) {
-      $report_type='history';
+      $report_type='labels';
       update_post_meta($sorder_id,'_last_shipped',$sdate);
     }
   }
@@ -96,7 +96,8 @@ function espb_reports() {
       ,m.meta_id
       ,m.meta_key
       ,m.meta_value label_meta
-      ,''ship_dt
+      ,(SELECT DATE_FORMAT(s.meta_value,'%Y-%m-%d') FROM wp_postmeta s WHERE s.post_id=m.post_id AND s.meta_key='_last_shipped' LIMIT 1)ship_dt
+      ,(SELECT DATE_FORMAT(d.meta_value,'%Y-%m-%d') FROM wp_postmeta d WHERE d.post_id=m.post_id AND d.meta_key='delivery_est' LIMIT 1)del_est
       FROM wp_posts r
       JOIN wp_postmeta m ON m.meta_key LIKE '_pb_label_meta%' AND m.meta_value LIKE '%i:$rpt_id;%'
       AND m.meta_value LIKE CONCAT(CONCAT('%\"',REPLACE(r.post_type,'pb_','')),'\"%')
@@ -108,9 +109,10 @@ function espb_reports() {
   } else {
     if(isset($_POST['offset'])) $offset=intval($_POST['offset']);
     if(isset($_POST['search_tracking'])) $search_tracking=sanitize_text_field($_POST['search_tracking']);
-    if(!empty($search_tracking)) {$offset=0; $filter.=" AND m.meta_key LIKE '%$search_tracking'";}
+    if(!empty($search_tracking)) {$offset=0; $filter.=" AND m.meta_key LIKE '%$search_tracking'";} else $filter.=" AND m.meta_value NOT LIKE '%/inbound/%'";
     if(empty($filter) && empty($filter_status)) $filter.=" AND s.meta_value>NOW()-INTERVAL 3 MONTH";
-    if($report_type!='history') $filter.=" AND s.meta_value<=NOW()+INTERVAL 1 DAY";
+    if($report_type!='labels') $filter.=" AND s.meta_value<=NOW()+INTERVAL 1 DAY";
+    if($report_type=='manifest') $filter.=" AND s.meta_value>NOW()-INTERVAL 1 MONTH";
 
     $report_data=espb_r("
       SELECT DISTINCT o.ID order_id
@@ -118,20 +120,19 @@ function espb_reports() {
       ,m.meta_key
       ,m.meta_value label_meta
       ,DATE_FORMAT(s.meta_value,'%Y-%m-%d')ship_dt
+      ,(SELECT DATE_FORMAT(d.meta_value,'%Y-%m-%d') FROM wp_postmeta d WHERE d.post_id=o.ID AND d.meta_key='delivery_est' LIMIT 1)del_est
       FROM wp_posts o
-      JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped'
+      LEFT JOIN wp_postmeta s ON s.post_id=o.ID AND s.meta_key='_last_shipped'
       JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%'
       WHERE o.post_type IN ('shop_order','import_order')
       AND o.post_status IN ('wc-processing','wc-completed')
       AND m.meta_value NOT LIKE '%\"cancel\"%'
-      -- AND m.meta_value NOT LIKE '%\"returnToSender\"%'
-      AND m.meta_value NOT LIKE '%/inbound/%'
       AND m.meta_value LIKE '%\"$carrier\"%'
       AND m.meta_value LIKE '%\"$client_facility_id\"%'
       AND m.meta_value NOT LIKE BINARY '%\"$report_type\"%'
       $filter
       ORDER BY ship_dt DESC, m.meta_id DESC
-      LIMIT 100 OFFSET $offset;
+      LIMIT 25 OFFSET $offset;
     ");
   }
 
@@ -142,6 +143,7 @@ function espb_reports() {
     foreach($report_data as $r) {
       $order_id=$r->order_id;
       $ship_dt=$r->ship_dt;
+      $del_est=$r->del_est;
       $meta_key=$r->meta_key;
       $tracking=str_replace('_pb_label_meta_','',$meta_key);
       $lm=$r->label_meta;
@@ -157,15 +159,16 @@ function espb_reports() {
       if(!empty($filter_status)) if($filter_status_txt!==$filter_status) continue;
       $track_url=espb_track_url($carrier,$tracking);
       if($sorder_id==$order_id) $style="style='background:#cfffcf'"; else $style='';
+      if(stripos($status,'Delivered')===false) {if(!empty($del_est)) $del_est="<br>Est Delivery $del_est";} else $del_est='';
       $report.="
       <tr title='Label ID {$r->meta_id}' $style>
         <td>$client_facility_name</td>
         <td nowrap>$label_dt</td>
         <td nowrap onclick=\"sdate$order_id.style.display='block';sdate$order_id.focus();\">$ship_dt <input title='Press enter to save' type='search' id='sdate$order_id' onchange='ship_dt($order_id,this.value)'; required value='$ship_dt' style='display:none'></td>
-        <td onclick=\"window.open('".admin_url('admin.php?page=pb-ship&order_id=')."$order_id&override=1','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $order_id</td>
+        <td onclick=\"window.open('".admin_url('admin.php?page=pb-ship&order_id=')."$order_id&override=1','Ship','width=780,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $order_id</td>
         <td align='right'>{$oz}$weight_unit<br>$$cost</td>
-        <td onclick=\"window.open('$track_url','Track','width=760,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $carrier $service_id<br>$tracking</td>
-        <td>$status</td>
+        <td onclick=\"window.open('$track_url','Track','width=780,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $carrier $service_id<br>$tracking</td>
+        <td>$status$del_est</td>
       </tr>
       <form name='pb_ship_dt' id='pb_ship_dt' method='post' accept-charset='UTF-8 ISO-8859-1'>
         ".wp_nonce_field('ship_dt','pb_ship_dt')."
@@ -205,7 +208,7 @@ function espb_reports() {
     
     if($report_ct>0) $avg_cost=number_format(($tot_cost/$report_ct),2); else $avg_cost=0;
     $tot_cost=number_format($tot_cost,2);
-    $report="<table class='pb_rpt'><tr><th>Facility</th><th>Label Date</th><th>Ship Date</th><th>Order</th><th style='text-align:right' title='$$tot_cost (Avg $$avg_cost)\n{$tot_oz}$weight_unit'>Totals</th><th>Labels ($report_ct item$plr)</th><th>Delivery Status</td></tr>$report</table>";
+    $report="<table class='pb_rpt'><tr><th>Facility</th><th>Label Date</th><th>Ship Date</th><th>Order</th><th style='text-align:right' title='$$tot_cost (Avg $$avg_cost)\n{$tot_oz}$weight_unit'>Totals</th><th>Labels ($report_ct item$plr)</th><th>Status</td></tr>$report</table>";
 
     if($finalize>0 && $delete_report<1 && $rpt_id<1 && check_admin_referer('finalize_report','pb_finalize_report')) { // Submit
     
@@ -292,7 +295,7 @@ function espb_reports() {
     }
   }
   else if($rpt_id>0) $report="<div class='err'>No items exist.</div>";
-  elseif($report_type=='history' && empty($search_tracking) && empty($filter_status)) $report="<div class='err'>Use tracking or status filter for more results.</div>";
+  elseif($report_type=='labels' && empty($search_tracking) && empty($filter_status)) $report="<div class='err'>Use tracking or status filter for more results.</div>";
   elseif(!empty($report_type)) $report="<div class='err'>All shipments complete.</div>"; 
   ?>
 
@@ -326,10 +329,9 @@ function espb_reports() {
       } else { ?>
 
       <form name='report' id='pb_report' method='post' accept-charset='UTF-8 ISO-8859-1' style='margin:1em 0' onsubmit="pb_load_animation();">
-        <?php echo espb_report_history($rpt_id); ?>
-
+        <?php if($rpt_id>0) echo '<br>'.espb_report_history($rpt_id); ?>
         <div class='module report'>
-          <div class='title'>Report</div>
+          <div class='title'><?php if($rpt_id>0) echo 'Labels'; else echo 'Search';?></div>
           <div style='margin-left:4px'>
             <?php if($rpt_id<1) { ?>
             <select name='facility' id='facility' onchange="pb_load_animation();document.getElementById('pb_report').submit();">
@@ -342,9 +344,9 @@ function espb_reports() {
             </select>
             <select name='report_type' id='report_type' required onchange="pb_load_animation();document.getElementById('pb_report').submit();">
               <option value=''>Select Type
-              <option value='manifest' <?php if($report_type=='manifest') echo 'selected';?>>Pending Manifest
-              <option value='container' <?php if($carrier!=='NEWGISTICS') echo ' disabled '; elseif($report_type=='container') echo 'selected';?>>Pending Container
-              <option value='history' <?php if($report_type=='history') echo 'selected';?>>Label History
+              <option value='manifest' <?php if($report_type=='manifest') echo 'selected';?>>Manifests
+              <option value='container' <?php if($carrier!=='NEWGISTICS') echo ' disabled '; elseif($report_type=='container') echo 'selected';?>>Containers
+              <option value='labels' <?php if($report_type=='labels') echo 'selected';?>>Label History
             </select>
             <?php if($report_type=='manifest' || $report_type=='container') { ?>
               <div id='manifest_filter' style='<?php if($min_label+$max_label<1) echo 'display:none';?>'>
@@ -352,13 +354,14 @@ function espb_reports() {
                 <input type='number' step='1' value='<?php if($max_label>0) echo $max_label;?>' name='max_label' title='Hover over a row to obtain the Label ID' placeholder='Max Label ID'>
               </div>
             <?php }
-            elseif($report_type=='history') {
-              $offset+=100;
+            elseif($report_type=='labels') {
+              $offset+=25;
               echo "<br>
               <input type='hidden' name='offset' id='offset' value='$offset'>
               <input type='search' name='search_tracking' placeholder='Tracking Number' value='$search_tracking' onchange=\"offset.value='';pb_load_animation();document.getElementById('pb_report').submit();\">
               <input type='search' name='filter_status' placeholder='Status' list='status_list' value='$filter_status' onchange=\"offset.value='';pb_load_animation();document.getElementById('pb_report').submit();\">";
-              if($offset>100) echo "<input type='button' style='margin:.3em' value='Prev Page' onclick=\"offset.value=offset.value-200; pb_load_animation();document.getElementById('pb_report').submit();\">";
+              if($offset>25) echo "<input type='button' value='Clear' style='margin:.3em' onclick=\"offset.value='';search_tracking.value='';pb_load_animation();document.getElementById('pb_report').submit();\">
+                <input type='button' style='margin:.3em' value='Prev Page' onclick=\"offset.value=offset.value-50; pb_load_animation();document.getElementById('pb_report').submit();\">";
               echo "<input type='button' value='Next Page' style='margin:.3em' onclick=\"pb_load_animation();document.getElementById('pb_report').submit();\">"; 
             } ?>
             
@@ -367,7 +370,7 @@ function espb_reports() {
               <option value='pallet' <?php if($container_type=='pallet') echo 'selected';?>>Pallet
               <option value='gaylord' <?php if($container_type=='gaylord') echo 'selected';?>>Gaylord
             </select>
-            <?php if($carrier!='NEWGISTICS' && $report_type!='history') {?><br>
+            <?php if($carrier!='NEWGISTICS' && $report_type!='labels') {?><br>
               <input type='checkbox' id='pickup' name='pickup' <?php if(!empty($pickup)) echo 'checked';?>> Request Pickup<br>
               <input type='text' name='special_instructions' id='special_instructions' placeholder='Provide pickup instructions / parcel location e.g. Warehouse' style='display:block;width:80%'>
             <?php } ?>
@@ -384,7 +387,7 @@ function espb_reports() {
             <input type='submit' name='quote' value='View' style='margin-top:1em'>
             <?php echo wp_nonce_field('finalize_report','pb_finalize_report');?>
             <input type='hidden' name='finalize' id='finalize' value='0'>
-            <?php if($report_type!='history' && $report_ct>0) {?>
+            <?php if($report_type!='labels' && $report_ct>0) {?>
             <input type='submit' name='approve' id='approve' value='Submit' style='float:right;margin-top:1em;background:var(--txt_hl_clr);color:#fff' onclick="if(pb_getE('pickup')) if(pb_getE('special_instructions')) {if(pickup.checked && special_instructions.value.length==0) {alert('Special Instructions Required.'); return false;}} finalize.value=1;this.form.submit();">
             <?php }
             } ?>
@@ -397,6 +400,7 @@ function espb_reports() {
           <?php } ?>
         </div>
 
+        <?php if($report_type!='labels') echo espb_report_history($rpt_id); ?>
       </form><?php }
       echo espb_inc_js(''); ?>
     </body>

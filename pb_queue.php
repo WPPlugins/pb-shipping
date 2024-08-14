@@ -65,7 +65,7 @@ function espb_queue() {
   }
   elseif($report_type=='variation') $product_id='variation_id';
   if(function_exists('amz_order_product')) $import_order='wp_import_order_product_lookup'; else $import_order='wp_wc_order_product_lookup';
-  $ship_link="<a class='button' target='_blank' href='!#' style='color:var(--bgd_hl_clr);font-weight:bold;text-decoration:none' onclick=\"this.style.opacity='.3';window.open('{$url}admin.php?page=pb-ship&order_id=[order]$override','Ship','width=760,height=1005,resizable=yes,scrollbars=yes');return false;\">Ship</a>";
+  $ship_link="<a class='button' target='_blank' href='!#' style='color:var(--bgd_hl_clr);font-weight:bold;text-decoration:none' onclick=\"this.style.opacity='.3';window.open('{$url}admin.php?page=pb-ship&order_id=[order]$override','Ship','width=780,height=1005,resizable=yes,scrollbars=yes');return false;\">Ship</a>";
   $report=$del_est=$addt_col='';
 
   if(empty($af_reship_script)) {
@@ -264,7 +264,7 @@ function espb_queue() {
             <div class='form_control'>
               <?php if(current_user_can('edit_shop_orders')) {?>
                 <div id='reship' style='display:none'>
-                  <input name='order_id' id='order_id' type='text' pattern='[0-9]{2,11}' placeholder='Order ID' value='<?php echo $order_id;?>'>
+                  <input name='order_id' id='order_id' type='text' pattern='[0-9 ]{2,11}' placeholder='Order ID' value='<?php echo $order_id;?>'>
                   <input name='reason' id='reason' type='text' placeholder='Note Item & Qty'><br>
                   <input name='action' id='action' type='hidden' value=0>
                   <?php echo wp_nonce_field('filter_queue','pb_filter_queue');?>

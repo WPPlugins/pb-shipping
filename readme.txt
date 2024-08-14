@@ -4,8 +4,8 @@ Tags: woocommerce, shipping, live rates, pitney bowes, label
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
-Tested up to: 6.4
-Stable tag: 5.0.4
+Tested up to: 6.6
+Stable tag: 5.0.9
 
 A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
@@ -36,7 +36,11 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
-= 5.0.4 = * Minor setup improvements.
+= 5.0.9 = * Added delivery estimate to tracking meta.
+= 5.0.8 = * Compatibility with WP 6.6, WC 9.1
+= 5.0.7 = * Compatibility with WC 8.9, Added sanitization to setting tabs.
+= 5.0.6 = * Report interface refinements.
+= 5.0.5 = * Caching and report refinements.
 = 5.0.3 = * Minor setup improvements. Revised fetch logic.
 = 5.0.1 = * Minor aesthetic improvements.
 = 5.0.0 = * Restructured account setup. Improved instructions.

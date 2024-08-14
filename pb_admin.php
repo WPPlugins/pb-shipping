@@ -847,7 +847,7 @@ function espb_admin() {
 
     <?php echo espb_inc_js('');?>
     <script>
-      pb_tab('<?php if(isset($_REQUEST['tab'])) echo $_REQUEST['tab']; else echo 'setup';?>');
+      pb_tab('<?php if(isset($_REQUEST['tab'])) echo sanitize_text_field($_REQUEST['tab']); else echo 'setup';?>');
       var m_inc=1;
       var unsaved_changes=false;
       var usc_interval=setInterval(function() {
