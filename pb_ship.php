@@ -60,7 +60,7 @@ function espb_ship_order() {
   $products=espb_product_data($order_id);
     global $weight,$length,$width,$height;
     $weight=$adj_prd=0;
-    $length=$width=$height=$vol=.1;
+    $length=$width=$height=$mx_length=$mx_width=$mx_height=$vol=.1;
 
     // Product DIM cache
     if(isset($_POST['adj_product'])) {
@@ -76,13 +76,25 @@ function espb_ship_order() {
       $qty=$p->qty;
       $weight+=$p->total_weight;
       $dim=array($p->length,$p->width,$p->height);
-      $vol+=pb_dim_to_vol($dim,$qty); 
+      $vol+=pb_dim_to_vol($dim,$qty);
+      sort($dim);
+      if($mx_length<$dim[2]) $mx_length=$dim[2];
+      if($mx_width<$dim[1]) $mx_width=$dim[1];
+      if($mx_height<$dim[0]) $mx_height=$dim[0]*$qty;
     }
-    $width=number_format(sqrt($vol));
-    $length=number_format($width);
-    $height=number_format($width/2);
+    $width=sqrt($vol);
+    $length=$width;
+    $height=($width/2);
+    if($length<$mx_length) $length=$mx_length;
+    if($width<$mx_width) $width=$mx_width;
+    if($height<$mx_height) $height=$mx_height;
+    $dim=array($length,$width,$height);
+    sort($dim);
+    $length=number_format(ceil($dim[2]));
+    $width=number_format(ceil($dim[1]));
+    $height=number_format(ceil($dim[0]));
     $weight+=pb_box_weight($vol);
-    
+
     $weight=number_format($weight,1,'.','');
     $sys_weight=$weight;
     $sys_calc_weight="Sys: {$sys_weight}$weight_unit";
