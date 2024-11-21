@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.11
+Version: 5.0.12
 Copyright: (c) 2020-2024 - rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
-WC requires at least: 6.0
-WC tested up to: 9.1
+WC requires at least: 7.0
+WC tested up to: 9.4
 */
 
-global $espb_version; $espb_version='5.0.11';
+global $espb_version; $espb_version='5.0.12';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1226,7 +1226,7 @@ function espb_label_history($order_id,$label_history) {
 function espb_track_status($order_id,$carrier,$tracking_number,$cache_key='',$test=0) {
   if(empty($carrier) || empty($tracking_number)) return;
   $result=espb_call("tracking/$tracking_number?packageIdentifierType=TrackingNumber&carrier=$carrier",'',$cache_key,'prod');
-  $log=$error='';
+  $log=$error=$estimatedDeliveryDate='';
   //$error=espb_is_err($result,'');
   if(empty($error)) {
     $status=$deliveryDate='';
@@ -1246,8 +1246,14 @@ function espb_track_status($order_id,$carrier,$tracking_number,$cache_key='',$te
     if(!empty($status)) {
       $label_meta=get_post_meta($order_id,"_pb_label_meta_$tracking_number",true);
       if(!empty($deliveryDate)) $status.=", $deliveryDate";
-      elseif(!empty($estimatedDeliveryDate)) update_post_meta($order_id,"delivery_est",$estimatedDeliveryDate);
-      if($cache_key=='track' && $label_meta['st']=='Manifest' && stripos('InTransit,Acceptance',$status)!==false) if(get_post_status($order_id)=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
+      elseif(!empty($estimatedDeliveryDate)) {
+        update_post_meta($order_id,"delivery_est",$estimatedDeliveryDate);
+        $dt_format=get_option('wse_dt_format');
+        if(empty($dt_format)) $dt_format="D, M j";
+        $format_date=date_i18n($dt_format,strtotime($estimatedDeliveryDate));
+        update_post_meta($order_id,"delivery_est_days",$format_date);
+      }
+      if(!empty($estimatedDeliveryDate)) if(get_post_status($order_id)=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
       $label_meta['st']=$status;
       if($test<1) update_post_meta($order_id,"_pb_label_meta_$tracking_number",$label_meta);
       return $status;
@@ -1883,8 +1889,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
       if(!empty($new_status) && $new_status!=$status) {
 
         if($dir=='outbound' && $channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
-          if($order_status=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
-          elseif($order_status=='wc-completed' && $email_updates>0 && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
+          if($order_status=='wc-completed' && $email_updates>0 && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
             $msg="Your $site_name shipment is in transit.";
@@ -1941,7 +1946,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           $new_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
 
           if(stripos($new_status,'Delivered')!==false) {$msg="Your $site_name return has been $new_status!";$rtn_del=1;}
-          elseif(stripos($new_status,'Acceptance')!==false) $msg="Your $site_name return has been accepted.";
+          elseif(stripos($new_status,'Acceptance')!==false) $msg="Your $site_name return is now in transit.";
           elseif(stripos($new_status,'InTransit')!==false) $msg="Your $site_name return is now in transit.";
           if(empty($msg)) {$msg="Your $site_name shipment has a new event, $new_status:";$rtn_del=1;}
 

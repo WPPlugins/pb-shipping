@@ -140,6 +140,8 @@ function espb_ship_order() {
     }
     $use_val_address=intval($_POST['use_val_address']);
 
+    $shipto=sanitize_text_field($_POST['shipto']);
+    $company=sanitize_text_field($_POST['company']);
     $address1=sanitize_text_field($_POST['address1']);
     $address2=sanitize_text_field($_POST['address2']);
     $city=sanitize_text_field($_POST['city']);
@@ -398,8 +400,8 @@ function espb_ship_order() {
         <?php if(isset($toAddress_err)) echo $toAddress_err; ?>
           <div class='title'>Destination</div>
           <div style='float:right;<?php if(!isset($label_history) && empty($rtn) && !isset($_GET['override'])) echo "display:none;"; ?>'><input type='checkbox' name='return' <?php if(!empty($rtn)) echo 'checked';?> onclick="approve.classList.add('disabled');this.form.submit();"> Return Label</div>
-          <input type='text' placeholder='Recipient' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $shipto;?>'>
-          <input type='text' placeholder='Company' readonly style='color:var(--txt_clr);pointer-events:none' value='<?php echo $company;?>'><br>
+          <input type='text' name='shipto' placeholder='Recipient' style='color:var(--txt_clr)' value='<?php echo $shipto;?>'>
+          <input type='text' name='company' placeholder='Company' style='color:var(--txt_clr)' value='<?php echo $company;?>'><br>
           <div class='address <?php if($use_val_address<1 || empty($val_addressLines_1)) echo 'selected';?>' id='address_original' onclick="select_div(this.id,'address','use_val_address',0)">
             <div class='address_input' onclick="approve.classList.add('disabled')">
               <input type='text' name='address1' required placeholder='Address Line 1' value="<?php echo $address1;?>"><br>

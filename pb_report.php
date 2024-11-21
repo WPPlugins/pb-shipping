@@ -53,6 +53,7 @@ function espb_reports() {
     if($sorder_id>0) {
       $report_type='labels';
       update_post_meta($sorder_id,'_last_shipped',$sdate);
+      delete_post_meta($sorder_id,'wc_tracking_uploaded'); 
     }
   }
 
@@ -107,7 +108,7 @@ function espb_reports() {
     ");
 
   } else {
-    if(isset($_POST['offset'])) $offset=intval($_POST['offset']);
+    if(isset($_POST['offset']) && $sorder_id<1) $offset=intval($_POST['offset']);
     if(isset($_POST['search_tracking'])) $search_tracking=sanitize_text_field($_POST['search_tracking']);
     if(!empty($search_tracking)) {$offset=0; $filter.=" AND m.meta_key LIKE '%$search_tracking'";} else $filter.=" AND m.meta_value NOT LIKE '%/inbound/%'";
     if(empty($filter) && empty($filter_status)) $filter.=" AND s.meta_value>NOW()-INTERVAL 3 MONTH";
@@ -159,7 +160,8 @@ function espb_reports() {
       if(!empty($filter_status)) if($filter_status_txt!==$filter_status) continue;
       $track_url=espb_track_url($carrier,$tracking);
       if($sorder_id==$order_id) $style="style='background:#cfffcf'"; else $style='';
-      if(stripos($status,'Delivered')===false) {if(!empty($del_est)) $del_est="<br>Est Delivery $del_est";} else $del_est='';
+      if(stripos($status,'Delivered')===false) {if(!empty($del_est)) $status.=",<b>$del_est</b> Est";}
+      $status=str_ireplace(',','<br>',$status);
       $report.="
       <tr title='Label ID {$r->meta_id}' $style>
         <td>$client_facility_name</td>
@@ -168,7 +170,7 @@ function espb_reports() {
         <td onclick=\"window.open('".admin_url('admin.php?page=pb-ship&order_id=')."$order_id&override=1','Ship','width=780,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $order_id</td>
         <td align='right'>{$oz}$weight_unit<br>$$cost</td>
         <td onclick=\"window.open('$track_url','Track','width=780,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $carrier $service_id<br>$tracking</td>
-        <td>$status$del_est</td>
+        <td nowrap>$status</td>
       </tr>
       <form name='pb_ship_dt' id='pb_ship_dt' method='post' accept-charset='UTF-8 ISO-8859-1'>
         ".wp_nonce_field('ship_dt','pb_ship_dt')."
