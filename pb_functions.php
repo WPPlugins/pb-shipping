@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.12
-Copyright: (c) 2020-2024 - rldd.net - All Rights Reserved
+Version: 5.0.16
+Copyright: (c) 2020-2025 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
-WC requires at least: 7.0
-WC tested up to: 9.4
+WC requires at least: 8.0
+WC tested up to: 9.8
 */
 
-global $espb_version; $espb_version='5.0.12';
+global $espb_version; $espb_version='5.0.16';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -158,7 +158,7 @@ function espb_auth($env='sandbox') {
     if(stripos($result,'error')==false) set_transient("pb_{$env}_auth",$result,'32400');
   }
   $result=json_decode($result,true);
-  return $result['access_token'];
+  return $result['access_token'] ?? null;
 }
 
 function espb_call($url,$post_fields,$cache_key='',$env='sandbox',$carrier='') {
