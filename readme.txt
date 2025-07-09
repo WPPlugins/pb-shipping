@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.8
-Stable tag: 5.0.16
+Stable tag: 5.0.17
 
 A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
@@ -36,7 +36,7 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
-= 5.0.16 = * Compatibility with WC 9.8, WP 6.8
+= 5.0.17 = * Compatibility with WC 9.9. Updates to allow 4 digit ins values.
 = 5.0.12 = * Minor bug fixes
 = 5.0.11 = * Detect out of order acceptance scans. Improve predictive box sizes.
 = 5.0.9 = * Added delivery estimate to tracking meta.

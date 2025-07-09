@@ -233,7 +233,7 @@ function espb_queue() {
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=2.0">
         <meta name='robots' content='noindex,nofollow'>
-        <meta http-equiv='refresh' content='120;?page=pb-queue'>
+        <meta http-equiv='refresh' content='120;url=?page=pb-queue'>
         <script type='text/javascript'>
           function pb_qicon(msg=0) {
             pb_url='<?php echo $url=plugins_url();?>';

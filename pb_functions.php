@@ -10,10 +10,10 @@ Copyright: (c) 2020-2025 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 8.0
-WC tested up to: 9.8
+WC tested up to: 9.9
 */
 
-global $espb_version; $espb_version='5.0.16';
+global $espb_version; $espb_version='5.0.17';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -578,7 +578,7 @@ function espb_create_obj_parcel($wt,$l,$w,$h,$s,$i) {
   $p->dimension=new stdClass();
   
   $weight_unit=get_option('woocommerce_weight_unit');
-  $p->weight->weight=($weight_unit!=='oz') ? number_format(wc_get_weight($wt,'oz',$weight_unit),2,'.',''):number_format($wt,2,'.','');
+  $p->weight->weight=($weight_unit!=='oz')?number_format((float)str_replace(',','',wc_get_weight($wt,'oz',$weight_unit)),2,'.',','):number_format((float)str_replace(',','',$wt),2,'.',',');
   $p->weight->unitOfMeasurement='OZ';
 
   $dim_unit=get_option('woocommerce_dimension_unit');
@@ -588,7 +588,7 @@ function espb_create_obj_parcel($wt,$l,$w,$h,$s,$i) {
   $p->dimension->unitOfMeasurement='IN';
 
   if(stripos($s,'Ins,')!==false) {
-    $p->valueOfGoods=number_format($i,wc_get_price_decimals());
+    $p->valueOfGoods=number_format($i,wc_get_price_decimals(),'.','');
     $p->currencyCode='USD';
   }
   return $p;
@@ -606,7 +606,7 @@ function espb_create_obj_parcel_quote($wt,$l,$w,$h,$s,$i) {
   $p->dimension->height=$h;
   $p->dimension->unitOfMeasurement='IN';
   if(stripos($s,'Ins,')!==false) {
-    $p->valueOfGoods=$i;
+    $p->valueOfGoods=str_replace(',','',$i);
     $p->currencyCode='USD';
   }
   return $p;
