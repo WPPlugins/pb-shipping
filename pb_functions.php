@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.18
+Version: 5.0.19
 Copyright: (c) 2020-2025 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 8.0
-WC tested up to: 10.1
+WC tested up to: 10.3
 */
 
-global $espb_version; $espb_version='5.0.18';
+global $espb_version; $espb_version='5.0.19';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -736,6 +736,15 @@ function espb_is_hpos() {
   } else return 0;
 }
 
+add_action('woocommerce_thankyou',function($order_id){
+  if(!$order_id)return;
+  update_option('pb_refresh',time());
+},10,1);
+
+add_action('wp_ajax_pb_latest_order','pb_latest_order');
+function pb_latest_order(){if(!current_user_can('edit_shop_orders'))wp_die('0');echo(int)get_option('pb_refresh',0);wp_die();}
+
+
 function espb_order_data($order_id) {
   if(!$order_id>0) return;
   $hpos=0;
@@ -751,7 +760,7 @@ function espb_order_data($order_id) {
       ,(SELECT DATE_FORMAT(meta_value,'%b %e, %Y %r') FROM wp_postmeta WHERE post_id=o.ID AND meta_key IN ('_last_shipped') ORDER BY 1 DESC LIMIT 1)shipped
       ,(SELECT GROUP_CONCAT(DISTINCT REPLACE(meta_key,'_pb_label_meta_','')) FROM wp_postmeta WHERE post_id=o.ID AND meta_key LIKE '_pb_label_meta_%' AND LENGTH(meta_value)>6)label_history
       ,LEFT(o.date_created_gmt,10)date_created
-      ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'$weight_unit','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title) SEPARATOR ';'),';','')product_list
+      ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'$weight_unit','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,a.meta) SEPARATOR ';'),';','')product_list
       ,GROUP_CONCAT(DISTINCT CONCAT(IFNULL(NULLIF(po.variation_id,0),po.product_id),'x',po.product_qty+IFNULL(pr.product_qty,0)))variation_cache
       ,GROUP_CONCAT(CONCAT(po.product_id,'x',po.product_qty+IFNULL(pr.product_qty,0)))product_cache
       ,total_amount total
@@ -782,6 +791,7 @@ function espb_order_data($order_id) {
       )pr ON pr.order_id=o.ID AND pr.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
       LEFT JOIN (
         SELECT IFNULL(NULLIF(po.variation_id,0),po.product_id) product_id
+        ,(SELECT CONCAT('<div class=\'meta\'>',GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),':',m.meta_value) SEPARATOR ' | '),'</div>') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_item_id=po.order_item_id AND pl.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)meta
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_weight'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_weight'))weight
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_length'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_length'))length
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_width'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_width'))width
@@ -801,7 +811,7 @@ function espb_order_data($order_id) {
     ,(SELECT DATE_FORMAT(meta_value,'%b %e, %Y %r') FROM wp_postmeta WHERE post_id=o.ID AND meta_key IN ('_last_shipped') ORDER BY 1 DESC LIMIT 1)shipped
     ,(SELECT GROUP_CONCAT(DISTINCT REPLACE(meta_key,'_pb_label_meta_','')) FROM wp_postmeta WHERE post_id=o.ID AND meta_key LIKE '_pb_label_meta_%' AND LENGTH(meta_value)>6)label_history
     ,LEFT(o.post_date,10)date_created
-    ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'$weight_unit','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,CASE WHEN p.post_parent>0 AND p.post_title NOT LIKE CONCAT('%',RIGHT(p.post_excerpt,LOCATE(':',REVERSE(p.post_excerpt))-1)) THEN IFNULL(CONCAT('<br>',p.post_excerpt),'') ELSE '' END) SEPARATOR ';'),';','')product_list
+    ,REPLACE(GROUP_CONCAT(DISTINCT CONCAT('<li class=\'itm\' id=\'',p.ID,'x',po.product_qty+IFNULL(pr.product_qty,0),'\' onclick=\'toggle_item(this);\' title=\'',IFNULL(a.length,0),'x',IFNULL(a.width,0),'x',IFNULL(a.height,0),'\\n',a.weight,'$weight_unit','\'>',po.product_qty+IFNULL(pr.product_qty,0),' x ',p.post_title,a.meta,CASE WHEN p.post_parent>0 AND p.post_title NOT LIKE CONCAT('%',RIGHT(p.post_excerpt,LOCATE(':',REVERSE(p.post_excerpt))-1)) THEN IFNULL(CONCAT('<br>',p.post_excerpt),'') ELSE '' END) SEPARATOR ';'),';','')product_list
     ,GROUP_CONCAT(DISTINCT CONCAT(IFNULL(NULLIF(po.variation_id,0),po.product_id),'x',po.product_qty+IFNULL(pr.product_qty,0)))variation_cache
     ,GROUP_CONCAT(CONCAT(po.product_id,'x',po.product_qty+IFNULL(pr.product_qty,0)))product_cache
     ,(SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='_order_total' LIMIT 1)total
@@ -833,6 +843,7 @@ function espb_order_data($order_id) {
     )pr ON pr.order_id=o.ID AND pr.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
     LEFT JOIN (
       SELECT IFNULL(NULLIF(po.variation_id,0),po.product_id) product_id
+      ,(SELECT CONCAT('<div class=\'meta\'>',GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),':',m.meta_value) SEPARATOR ' | '),'</div>') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_item_id=po.order_item_id AND pl.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)meta
       ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_weight'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_weight'))weight
       ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_length'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_length'))length
       ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_width'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_width'))width
@@ -840,7 +851,7 @@ function espb_order_data($order_id) {
       FROM $product_lookup po
       WHERE po.order_id=$order_id
     )a ON a.product_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
-    LEFT JOIN wp_posts p ON p.ID=IFNULL(NULLIF(po.variation_id,0),po.product_id)
+    LEFT JOIN wp_posts p ON p.ID=po.product_id
     WHERE o.post_type IN ('shop_order','import_order')
     AND o.post_status IN ('wc-processing','wc-completed')
     AND o.ID=$order_id
@@ -1543,6 +1554,8 @@ function espb_inc_css($color_scheme) { ?>
     .pb_rpt tr:hover td a{background:#fff;color:var(--bgd_hl_clr);border:1px solid #fff}
     .pb_rpt td a.pb_remove{background:transparent!important;border:none!important;color:#ddd!important}
     .pb_rpt td a.pb_remove:hover{color:#fff!important;background:red!important}
+    .pb_rpt .prd{margin-bottom:1em}
+    .prd .meta,.itm .meta{font-size:.9em;padding:.5em 0 0 1em}
     .module.slip .logo{display:block;margin:0 0 1em}
     .module .title{float:left;margin:-1.05em -2.7em;background:var(--bg_mod_clr);padding:1em .25em;color:var(--txt_clr);border:1px solid #555;border-left:none;font-family:sans-serif;writing-mode:vertical-lr;-webkit-transform:rotate(-180deg)}
     .module.slip:not(.title){background:#fff;color:#000;font-size:.8em}
@@ -1863,9 +1876,9 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     $headers=array("Content-Type:text/$email_type; charset=UTF-8","From: $site_name <support@$domain>","Reply-To: No Reply <no-reply@$domain>");
 
     foreach($shipments as $s) {
-      $exception=$reship=$rtn_del=0;
+      $exception=$reship=0;
       $max_id=$s->meta_id;
-      $msg=$sms=$phone=$new_status=$status=$rtn_accp='';
+      $msg=$sms=$phone=$new_status=$status=$rtn_sent=$rtn_del=$delivery_date='';
       $dir=$s->dir;
       $fname=ucwords(strtolower($s->fname));
       $channel=$s->channel;
@@ -1888,7 +1901,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
       if(!empty($new_status) && $new_status!=$status) {
 
-        if($dir=='outbound' && $channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
+        if($dir=='outbound' && $channel=='shop_order' && (stripos($new_status,'InTransit')!==false || stripos($new_status,'Acceptance')!==false)) {
           if($order_status=='wc-completed' && $email_updates>0 && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
@@ -1917,7 +1930,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
             if($exception>0 && $admin_exc_updates>0) {
               $subject=$msg;
-              $body="Hi PB Shipping Admin,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
+              $body="Hi Shipper,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
               wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
             }
 
@@ -1940,25 +1953,27 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           }
         }
 
-        if($dir=='inbound' && stripos('InTransit,Acceptance,Delivered',$new_status)!==false) {
+        if($dir=='inbound' && (stripos($new_status,'InTransit')!==false || stripos($new_status,'Acceptance')!==false || stripos($new_status,'Delivered')!==false)) {
           if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);}
+          if(empty($delivery_date)) $delivery_date=get_post_meta($order_id,"delivery_est_days");
           if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
           $new_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
+          $rtn_sent=get_transient("return_sent_$order_id");
+          $rtn_del=get_transient("return_del_$order_id");
 
-          if(stripos($new_status,'Delivered')!==false) {$msg="Your $site_name return has been $new_status!";$rtn_del=1;}
-          elseif(stripos($new_status,'Acceptance')!==false) $msg="Your $site_name return is now in transit.";
-          elseif(stripos($new_status,'InTransit')!==false) $msg="Your $site_name return is now in transit.";
-          if(empty($msg)) {$msg="Your $site_name shipment has a new event, $new_status:";$rtn_del=1;}
+          if(stripos($new_status,'Delivered')!==false) {$msg="Your $site_name return has been $new_status!"; if(empty($rtn_del)){$rtn_del=$current_time;set_transient("return_del_$order_id",$current_time,604800);}}
+          elseif(stripos($new_status,'Acceptance')!==false) {$msg="Your $site_name return is now in transit."; if(empty($rtn_sent)){$rtn_sent=$current_time;set_transient("return_sent_$order_id",$current_time,604800);}}
+          elseif(stripos($new_status,'InTransit')!==false) {$msg="Your $site_name return is now in transit."; if(empty($rtn_sent)){$rtn_sent=$current_time;set_transient("return_sent_$order_id",$current_time,604800);}}
+          if(empty($msg)) {$msg="Your $site_name shipment has a new event, $new_status";}
 
-          if($admin_rtn_updates>0) {
+          if($admin_rtn_updates>0 && ($rtn_sent==$current_time || $rtn_del==$current_time)) {
             $subject=$msg;
-            $body="Hi PB Shipping Admin,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
+            if(!empty($delivery_date)) $msg.=", estimated delivery: $delivery_date.";
+            $body="Hi Shipper,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
             wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
-            $rtn_accp=get_transient("completed_return_sent_$order_id");
           }
 
-          if(empty($rtn_del) && empty($rtn_accp) && $channel=='shop_order' && ($sms_rtn_updates>0 || $email_rtn_updates>0)) {
-            set_transient("completed_return_sent_$order_id",$current_time,604800);
+          if($channel=='shop_order' && ($sms_rtn_updates>0 || $email_rtn_updates>0) && $rtn_sent==$current_time) {
             if($sms_rtn_updates>0 && strlen($phone)>=10 && date('H',$now)<20) {
               $sms="$msg $track_url";
               if(get_transient("sms_q$phone")) delete_transient("sms_q$phone");

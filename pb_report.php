@@ -166,7 +166,7 @@ function espb_reports() {
       <tr title='Label ID {$r->meta_id}' $style>
         <td>$client_facility_name</td>
         <td nowrap>$label_dt</td>
-        <td nowrap onclick=\"sdate$order_id.style.display='block';sdate$order_id.focus();\">$ship_dt <input title='Press enter to save' type='search' id='sdate$order_id' onchange='ship_dt($order_id,this.value)'; required value='$ship_dt' style='display:none'></td>
+        <td nowrap onclick=\"document.getElementById('sdate$order_id').style.display='block';sdate$order_id.focus();\">$ship_dt <input title='Press enter to save' type='search' id='sdate$order_id' onchange='ship_dt($order_id,this.value)'; required value='$ship_dt' style='display:none'></td>
         <td onclick=\"window.open('".admin_url('admin.php?page=pb-ship&order_id=')."$order_id&override=1','Ship','width=780,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $order_id</td>
         <td align='right'>{$oz}$weight_unit<br>$$cost</td>
         <td onclick=\"window.open('$track_url','Track','width=780,height=1005,resizable=yes,scrollbars=yes');\"><span class='dashicons dashicons-external'></span> $carrier $service_id<br>$tracking</td>

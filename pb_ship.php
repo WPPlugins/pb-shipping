@@ -301,6 +301,7 @@ function espb_ship_order() {
 
         $cache_key="$carrier-$serviceid-$sopt-$parceltype-$adj_ins_value-$length-x-$width-x-$height-$weight-$services-$ins_value-$induction_zip-$city-$state-$zip-$rtn";
         $label=espb_ship($order_id,$cache_key,$shipment,$client_facility_id,$env,$carrier,$services,$pending,$rtn);
+        if($submit_type==1&&$label&&!stripos($label,'error code'))update_option('pb_refresh',time());
       }
     }
     if(empty($label)) { // Preview

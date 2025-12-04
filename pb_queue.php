@@ -1,5 +1,5 @@
 <?php if(!defined('ABSPATH')) exit;
-  
+
 function espb_queue() {
   if(!is_user_logged_in()) {header("Location: ".site_url()."/wp-login.php?redirect_to=".urlencode($_SERVER['REQUEST_URI'])); exit();}
   espb_popup_css();
@@ -80,7 +80,11 @@ function espb_queue() {
         ELSE 0 
        END cutoff
       ,DATE_FORMAT(post_date,'%b %e, %Y<br>%r')order_date
-      ,GROUP_CONCAT(DISTINCT item SEPARATOR '<br>')items
+      ,GROUP_CONCAT(DISTINCT CASE 
+        WHEN IFNULL(meta,'')='' THEN item 
+        WHEN '$product_id'='variation_id' THEN CONCAT('<span>',item,'<div class=\'meta\'>',REPLACE(meta,'&#10;','<br>'),'</div></span>')
+        ELSE CONCAT('<span title=\"',REPLACE(meta,'\"','&quot;'),'\">',item,'</span>')
+        END SEPARATOR '<br>')items
       ,method
       ,delivery_est
       ,reship
@@ -88,10 +92,11 @@ function espb_queue() {
       FROM (
           SELECT o.ID, o2.post_type
           ,o.post_date
-          ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=COALESCE(NULLIF(op.$product_id,0),ip.$product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
+          ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=op.product_id),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
           ,o2.reship
           ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
           ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
+          ,(SELECT GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),': ',m.meta_value) SEPARATOR '&#10;') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_id=o.ID AND pl.variation_id=COALESCE(NULLIF(op.variation_id,0),ip.variation_id,0) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)meta
           ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=o.ID LIMIT 1)delivery_est
           FROM wp_posts o 
           JOIN (
@@ -143,7 +148,11 @@ function espb_queue() {
         ELSE 0 
        END cutoff
       ,DATE_FORMAT(post_date,'%b %e, %Y<br>%r')order_date
-      ,GROUP_CONCAT(DISTINCT item SEPARATOR '<br>')items
+      ,GROUP_CONCAT(DISTINCT CASE 
+        WHEN IFNULL(meta,'')='' THEN item 
+        WHEN '$product_id'='variation_id' THEN CONCAT('<div class=\'prd\'>',item,'<div class=\'meta\'>',REPLACE(meta,'&#10;','<br>'),'</div></div>')
+        ELSE CONCAT('<div class=\'prd\' title=\"',REPLACE(meta,'\"','&quot;'),'\">',item,'</div>')
+        END SEPARATOR '<br>')items
       ,method
       ,delivery_est
       ,reship
@@ -151,10 +160,11 @@ function espb_queue() {
       FROM (
           SELECT o.ID, post_type
           ,o.post_date
-          ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=COALESCE(NULLIF(op.$product_id,0),ip.$product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
+          ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=op.product_id),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
           ,o2.reship
           ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
           ,(SELECT NULLIF(m.meta_value,0) FROM wp_woocommerce_order_items oi JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=oi.order_item_id AND m.meta_key='cost' WHERE oi.order_id=o.ID AND oi.order_item_type='shipping' LIMIT 1)cost
+          ,(SELECT GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),': ',m.meta_value) SEPARATOR '&#10;') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_id=o.ID AND pl.variation_id=COALESCE(NULLIF(op.variation_id,0),ip.variation_id,0) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)meta
           ,(SELECT meta_value FROM wp_postmeta WHERE meta_key='delivery_est' AND post_id=o.ID LIMIT 1)delivery_est
           FROM wp_posts o 
           JOIN (
@@ -233,7 +243,8 @@ function espb_queue() {
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=2.0">
         <meta name='robots' content='noindex,nofollow'>
-        <meta http-equiv='refresh' content='120;url=?page=pb-queue'>
+        <?php $last_change=(int)get_option('pb_refresh',0); ?>
+        <script>pb_last_change=<?php echo $last_change;?>;setInterval(()=>{fetch(ajaxurl+'?action=pb_latest_order').then(r=>r.text()).then(t=>{if(+t!=pb_last_change)location.reload()})},300000);</script>
         <script type='text/javascript'>
           function pb_qicon(msg=0) {
             pb_url='<?php echo $url=plugins_url();?>';
