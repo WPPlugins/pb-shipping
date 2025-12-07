@@ -5,7 +5,7 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.19
+Version: 5.0.20
 Copyright: (c) 2020-2025 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -13,7 +13,7 @@ WC requires at least: 8.0
 WC tested up to: 10.3
 */
 
-global $espb_version; $espb_version='5.0.19';
+global $espb_version; $espb_version='5.0.20';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -749,9 +749,13 @@ function espb_order_data($order_id) {
   if(!$order_id>0) return;
   $hpos=0;
   $post_type=get_post_type($order_id);
-  $product_lookup='wp_wc_order_product_lookup';
-  if($post_type=='import_order') $product_lookup='wp_import_order_product_lookup';
   $weight_unit=get_option('woocommerce_weight_unit');
+  $product_lookup='wp_wc_order_product_lookup';
+  $meta_subquery="(SELECT CONCAT('<div class=\'meta\'>',GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),':',m.meta_value) SEPARATOR ' | '),'</div>') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_item_id=po.order_item_id AND pl.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)";
+  if($post_type=='import_order') {
+    $product_lookup='wp_import_order_product_lookup';
+    $meta_subquery="(SELECT CONCAT('<div class=\'meta\'>',post_excerpt,'</div>') FROM wp_posts WHERE ID=NULLIF(po.variation_id,0))";
+  }
   
   if($post_type='shop_order' && espb_is_hpos()>0)
     $order=espb_r("
@@ -791,13 +795,13 @@ function espb_order_data($order_id) {
       )pr ON pr.order_id=o.ID AND pr.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
       LEFT JOIN (
         SELECT IFNULL(NULLIF(po.variation_id,0),po.product_id) product_id
-        ,(SELECT CONCAT('<div class=\'meta\'>',GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),':',m.meta_value) SEPARATOR ' | '),'</div>') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_item_id=po.order_item_id AND pl.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)meta
+        ,$meta_subquery meta
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_weight'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_weight'))weight
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_length'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_length'))length
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_width'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_width'))width
         ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_height'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_height'))height
         FROM wp_wc_order_product_lookup po
-        WHERE po.order_id=2985
+        WHERE po.order_id=$order_id
       )a ON a.product_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
       LEFT JOIN wp_posts p ON p.ID=IFNULL(NULLIF(po.variation_id,0),po.product_id)
       WHERE o.status IN ('wc-processing','wc-completed')
@@ -843,7 +847,7 @@ function espb_order_data($order_id) {
     )pr ON pr.order_id=o.ID AND pr.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id)
     LEFT JOIN (
       SELECT IFNULL(NULLIF(po.variation_id,0),po.product_id) product_id
-      ,(SELECT CONCAT('<div class=\'meta\'>',GROUP_CONCAT(DISTINCT CONCAT(UCASE(SUBSTRING(m.meta_key,1,1)),SUBSTRING(m.meta_key,2),':',m.meta_value) SEPARATOR ' | '),'</div>') FROM wp_wc_order_product_lookup pl JOIN wp_woocommerce_order_itemmeta m ON m.order_item_id=pl.order_item_id WHERE pl.order_item_id=po.order_item_id AND pl.variation_id=IFNULL(NULLIF(po.variation_id,0),po.product_id) AND m.meta_key NOT LIKE '\_%' AND m.meta_value IS NOT NULL)meta
+      ,$meta_subquery meta
       ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_weight'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_weight'))weight
       ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_length'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_length'))length
       ,IFNULL((SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.variation_id,0) AND meta_key='_width'),(SELECT NULLIF(NULLIF(meta_value,''),0) FROM wp_postmeta WHERE post_id=NULLIF(po.product_id,0) AND meta_key='_width'))width
@@ -1552,9 +1556,9 @@ function espb_inc_css($color_scheme) { ?>
     .pb_rpt tr:hover a{color:#fff}
     .pb_rpt td a{border:1px solid #ddd;padding:.5em;border-radius:5px}
     .pb_rpt tr:hover td a{background:#fff;color:var(--bgd_hl_clr);border:1px solid #fff}
+    .woocommerce_page_pb-queue .pb_rpt tr:nth-child(even){background:#d2d0ce57}
     .pb_rpt td a.pb_remove{background:transparent!important;border:none!important;color:#ddd!important}
     .pb_rpt td a.pb_remove:hover{color:#fff!important;background:red!important}
-    .pb_rpt .prd{margin-bottom:1em}
     .prd .meta,.itm .meta{font-size:.9em;padding:.5em 0 0 1em}
     .module.slip .logo{display:block;margin:0 0 1em}
     .module .title{float:left;margin:-1.05em -2.7em;background:var(--bg_mod_clr);padding:1em .25em;color:var(--txt_clr);border:1px solid #555;border-left:none;font-family:sans-serif;writing-mode:vertical-lr;-webkit-transform:rotate(-180deg)}
@@ -1968,7 +1972,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
           if($admin_rtn_updates>0 && ($rtn_sent==$current_time || $rtn_del==$current_time)) {
             $subject=$msg;
-            if(!empty($delivery_date)) $msg.=", estimated delivery: $delivery_date.";
+            if(!empty($delivery_date) && stripos($new_status,'Delivered')===false) $msg.=", estimated delivery: $delivery_date.";
             $body="Hi Shipper,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
             wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
           }
