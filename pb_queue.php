@@ -91,7 +91,7 @@ function espb_queue() {
       ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
       FROM (
           SELECT o.ID, o2.post_type
-          ,o.post_date
+          ,IFNULL((SELECT date_paid FROM wp_wc_order_stats WHERE order_id=o.ID AND date_paid IS NOT NULL),o.post_date)post_date
           ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=IFNULL(ip.product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
           ,o2.reship
           ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method
@@ -159,7 +159,7 @@ function espb_queue() {
       ,(SELECT comment_content FROM wp_comments WHERE i.reship>0 AND comment_post_id=i.ID AND comment_type='order_note' AND comment_content LIKE 'RESHIP:%' AND user_id>0 ORDER BY comment_ID DESC LIMIT 1)reship_reason
       FROM (
           SELECT o.ID, post_type
-          ,o.post_date
+          ,IFNULL((SELECT date_paid FROM wp_wc_order_stats WHERE order_id=o.ID AND date_paid IS NOT NULL),o.post_date)post_date
           ,REPLACE(CONCAT((SELECT DISTINCT post_title FROM wp_posts WHERE ID=IFNULL(ip.product_id,op.product_id)),'(',SUM(IFNULL(op.product_qty,ip.product_qty)),')'),'(1)','')item
           ,o2.reship
           ,IFNULL((SELECT meta_value FROM wp_postmeta WHERE post_id=o.ID AND meta_key='shipping' LIMIT 1),(SELECT order_item_name FROM wp_woocommerce_order_items WHERE order_id=o.ID AND order_item_type='shipping' LIMIT 1))method

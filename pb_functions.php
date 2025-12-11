@@ -5,7 +5,7 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.20
+Version: 5.0.21
 Copyright: (c) 2020-2025 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -13,7 +13,7 @@ WC requires at least: 8.0
 WC tested up to: 10.3
 */
 
-global $espb_version; $espb_version='5.0.20';
+global $espb_version; $espb_version='5.0.21';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -964,7 +964,7 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
   $error=espb_is_err($result,$shipment,'rates');
   if(!empty($error)) return $error;
 
-  $rates=$rate=$sel_rate=$class=$parceltypes=$filter_parcel=$sel_charge=$switch_opt=$svc_desc='';
+  $rates=$rate=$sel_rate=$parceltypes=$filter_parcel=$sel_charge=$switch_opt=$svc_desc='';
   $svc_descs=array(
     array('svc'=>'UGA','name'=>'Ground Advantage'),
     array('svc'=>'LIB','name'=>'Library Mail'),
@@ -991,14 +991,14 @@ function espb_rate($order_id,$serviceid,$cache_key,$shipment,$env,$carrier) {
 
         if($r_ratetypeid=='RETAIL' && (stripos($rates,'CONTRACT')!==false || stripos($rates,'COMMERCIAL')!==false)) {$rate=''; continue;}
 
-        if(($serviceid==$r_serviceid || ($serviceid=='HOM' && $r_serviceid=='GRD')) && ($parceltype==$r_parceltype || empty($parceltype)) && empty($class)) {
+        if(($serviceid==$r_serviceid || ($serviceid=='HOM' && $r_serviceid=='GRD')) && ($parceltype==$r_parceltype || empty($parceltype))) {
           if($carrier=='FEDEX' && $r_serviceid=='GRD') {
             if($serviceid=='HOM') {$r_serviceid='HOM'; $hom_sel='selected';} else $hom_sel='';
             $switch_opt="<div><select onchange=\"update_service(this);approve.classList.add('disabled');\" style='padding:.3em;margin:0;color:#ccc;background:transparent'><option value='GRD'>Ground<option value='HOM' $hom_sel>Home Del</select></div>";
           }
         }
 
-        if($serviceid==$r_serviceid && ($parceltype==$r_parceltype || empty($parceltype)) && empty($class)) {
+        if($serviceid==$r_serviceid && ($parceltype==$r_parceltype || empty($parceltype))) {
           $sel_rate="<div class='rate selected' title='$r_serviceid-$r_parceltype-$r_ratetypeid' id='$r_serviceid-$r_parceltype' onclick=\"select_div(this.id,'rate','serviceid','$r_serviceid');select_div(this.id,'rate','parceltype','$r_parceltype');pb_getE('charge').value='$charge';\">$rate$switch_opt</div>";
           $sel_charge=$charge;
           $parceltype=$r_parceltype;
@@ -1371,7 +1371,7 @@ function espb_report($report_type,$carrier,$post_fields,$post_id,$api,$pickup_fi
 
 
 function espb_report_history($report_id=0) {
-  $history=$filter=$goback=$last_date=$class=$rpt_status='';
+  $history=$filter=$goback=$last_date=$rpt_status='';
   $url=admin_url('admin.php?page=pb-reports');
   if($report_id>0) $filter="AND ID=$report_id"; else $filter="AND post_status!='trash'";
   $hist=espb_r("
@@ -1418,7 +1418,6 @@ function espb_report_history($report_id=0) {
         $list_items_row='';
       } else $view_label='';
 
-      if($last_date!=substr($rpt_date,0,10)) if(empty($class)) $class="class='even'"; else $class='';
       $last_date=substr($rpt_date,0,10);
       $avg_cost=$avg_wt='';
       if($items>0) $avg_cost=number_format(($cost/$items),2);
@@ -1428,7 +1427,7 @@ function espb_report_history($report_id=0) {
         $tot_wt="<br>{$wt}$weight_unit"; 
         $avg_wt="<br>".number_format(($wt/$items),2).$weight_unit;
       } else $tot_wt=$avg_wt='';
-      $history.="<tr $class title='Report ID $rpt_id' $list_items_row><td>$rpt_date</td><td>$rpt_title</td><td>$$cost{$tot_wt}</td><td>$$avg_cost{$avg_wt}</td><td>$rpt_user</td><td nowrap>$list_items $view_label</td></tr>";
+      $history.="<tr title='Report ID $rpt_id' $list_items_row><td>$rpt_date</td><td>$rpt_title</td><td>$$cost{$tot_wt}</td><td>$$avg_cost{$avg_wt}</td><td>$rpt_user</td><td nowrap>$list_items $view_label</td></tr>";
     }
     $history="
     <div style='max-height:30em;overflow:auto'>
@@ -1547,16 +1546,14 @@ function espb_inc_css($color_scheme) { ?>
     .pb_rpt td{padding:1em;border-top:1px solid #eee}
     .pb_rpt tr{-webkit-transition:all .5s;transition:all .5s}
     .pb_rpt tr.pb_del{opacity:0}
-    .pb_rpt tr.even{color:#fff;background:var(--bgd_hl_clr);}
-    .pb_rpt tr.even td a{background:#fff;border:1px solid #fff}
     .pb_rpt tr:hover{cursor:pointer;color:#fff;background:var(--bgd_hl_clr)}
     .admin_report.pb_rpt tr:hover{background:var(--txt_hl_clr)}
-    .admin_report.pb_rpt tr.even:hover{background:#015e88}
     .pb_rpt td .dashicons{color:#DDD;vertical-align:bottom}
     .pb_rpt tr:hover a{color:#fff}
     .pb_rpt td a{border:1px solid #ddd;padding:.5em;border-radius:5px}
     .pb_rpt tr:hover td a{background:#fff;color:var(--bgd_hl_clr);border:1px solid #fff}
-    .woocommerce_page_pb-queue .pb_rpt tr:nth-child(even){background:#d2d0ce57}
+    .pb_rpt tr:nth-child(even){background:#d2d0ce57}
+    .pb_rpt tr:nth-child(even):hover{background:var(--bgd_hl_clr);}
     .pb_rpt td a.pb_remove{background:transparent!important;border:none!important;color:#ddd!important}
     .pb_rpt td a.pb_remove:hover{color:#fff!important;background:red!important}
     .prd .meta,.itm .meta{font-size:.9em;padding:.5em 0 0 1em}
