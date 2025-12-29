@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.21
-Copyright: (c) 2020-2025 rldd.net - All Rights Reserved
+Version: 5.0.22
+Copyright: (c) 2020-2026 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 8.0
 WC tested up to: 10.3
 */
 
-global $espb_version; $espb_version='5.0.21';
+global $espb_version; $espb_version='5.0.22';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1827,7 +1827,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     LEFT JOIN wp_postmeta d ON d.post_id=o.ID AND d.meta_key='delivery_est' AND DATE_FORMAT(d.meta_value,'%Y-%m-%d')>DATE_FORMAT(s.meta_value,'%Y-%m-%d')
     JOIN wp_postmeta m ON m.post_id=o.ID AND m.meta_key LIKE '_pb_label_meta%' AND m.meta_value NOT LIKE '%inbound%' AND m.meta_value NOT LIKE '%cancel%' AND m.meta_value NOT LIKE '%delivered,%'
     WHERE o.post_type IN ('import_order','shop_order')
-    AND (LENGTH('$target')>1 OR (d.post_id IS NULL OR DATE_FORMAT(d.meta_value,'%Y-%m-%d') BETWEEN DATE_FORMAT(NOW()-INTERVAL 3 DAY,'%Y-%m-%d') AND DATE_FORMAT(NOW()+INTERVAL 15 DAY,'%Y-%m-%d')))
+    AND (LENGTH('$target')>1 OR (d.post_id IS NULL OR DATE_FORMAT(d.meta_value,'%Y-%m-%d') BETWEEN DATE_FORMAT(NOW()-INTERVAL 14 DAY,'%Y-%m-%d') AND DATE_FORMAT(NOW()+INTERVAL 15 DAY,'%Y-%m-%d')))
     AND o.post_status NOT IN ('wc-cancelled','trash')
     $max_id_condition
     $grp_condition

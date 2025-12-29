@@ -5,7 +5,7 @@ License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 Requires at least: 4.6
 Tested up to: 6.9
-Stable tag: 5.0.21
+Stable tag: 5.0.22
 
 A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
@@ -36,6 +36,7 @@ A streamlined US shipping solution for WooCommerce and Pitney Bowes.
 
 
 == Changelog ==
+= 5.0.22 = * Improvements to queue and fetch tracking status
 = 5.0.21 = * Queue updates and aesthetic improvements
 = 5.0.20 = * Variation meta improvements to queue and ship screen.
 = 5.0.19 = * Compatibility with WC 10.3. Variation meta in queue and packing slip.

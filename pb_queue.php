@@ -244,7 +244,7 @@ function espb_queue() {
         <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=2.0">
         <meta name='robots' content='noindex,nofollow'>
         <?php $last_change=(int)get_option('pb_refresh',0); ?>
-        <script>pb_last_change=<?php echo $last_change;?>;setInterval(()=>{fetch(ajaxurl+'?action=pb_latest_order').then(r=>r.text()).then(t=>{if(+t!=pb_last_change)location.reload()})},300000);</script>
+        <script>pb_last_change=<?php echo $last_change;?>;setInterval(()=>{fetch(ajaxurl+'?action=pb_latest_order').then(r=>r.text()).then(t=>{if(+t!=pb_last_change){document.body.style.transition='opacity .25s';document.body.style.opacity='.2';setTimeout(()=>location.reload(),250)}})},300000);</script>
         <script type='text/javascript'>
           function pb_qicon(msg=0) {
             pb_url='<?php echo $url=plugins_url();?>';
