@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.24
+Version: 5.0.25
 Copyright: (c) 2020-2026 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 8.0
-WC tested up to: 10.3
+WC tested up to: 10.6
 */
 
-global $espb_version; $espb_version='5.0.24';
+global $espb_version; $espb_version='5.0.25';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1921,7 +1921,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
             if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
             $new_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
 
-            if(stripos($new_status,'Delivered')!==false) $msg="Your $site_name shipment has been $new_status!";
+            if(stripos($new_status,'Delivered')!==false) $msg="Your $site_name shipment has been delivered.";
             elseif(stripos($new_status,'Out')!==false) $msg="Your $site_name shipment is $new_status.";
             elseif(stripos($new_status,'Exception')!==false) {$msg="Your $site_name shipment has an $new_status.";$exception=1;}
             elseif(stripos($new_status,'returnToSender')!==false) {$msg="Your $site_name shipment is being returned.";$exception=2;}
@@ -1961,7 +1961,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           $rtn_sent=get_transient("return_sent_$order_id");
           $rtn_del=get_transient("return_del_$order_id");
 
-          if(stripos($new_status,'Delivered')!==false) {$msg="Your $site_name return has been $new_status!"; if(empty($rtn_del)){$rtn_del=$current_time;set_transient("return_del_$order_id",$current_time,604800);}}
+          if(stripos($new_status,'Delivered')!==false) {$msg="Your $site_name return has been delivered"; if(empty($rtn_del)){$rtn_del=$current_time;set_transient("return_del_$order_id",$current_time,604800);}}
           elseif(stripos($new_status,'Acceptance')!==false) {$msg="Your $site_name return is now in transit."; if(empty($rtn_sent)){$rtn_sent=$current_time;set_transient("return_sent_$order_id",$current_time,604800);}}
           elseif(stripos($new_status,'InTransit')!==false) {$msg="Your $site_name return is now in transit."; if(empty($rtn_sent)){$rtn_sent=$current_time;set_transient("return_sent_$order_id",$current_time,604800);}}
           if(empty($msg)) {$msg="Your $site_name shipment has a new event, $new_status";}
