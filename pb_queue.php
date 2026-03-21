@@ -18,6 +18,7 @@ function espb_queue() {
     $action=intval($_POST['action']);
     if($action>0) {
       delete_post_meta($order_id,'_pb_queue_reship');
+      update_option('pb_refresh',time());
     } else {
       if(isset($_POST['reason'])) $reason=sanitize_text_field($_POST['reason']);
       if(empty($reason)) $status="<div class='err'>Note Required.</div>";
@@ -27,6 +28,7 @@ function espb_queue() {
         $comment=array('comment_post_ID'=>$order_id,'comment_author'=>espb_usermeta($user_id,'display_name'),'comment_author_email'=>espb_usermeta($user_id,'user_email'),'comment_author_IP'=>sanitize_text_field($_SERVER['REMOTE_ADDR']),'comment_content'=>"RESHIP: $reason",'user_id'=>$user_id,'comment_agent'=>'WooCommerce','comment_type'=>'order_note');
         @update_post_meta($order_id,'_pb_queue_reship',"$current_time");
         wp_insert_comment($comment);
+        update_option('pb_refresh',time());
       }
     }
   }
