@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.26
+Version: 5.0.27
 Copyright: (c) 2020-2026 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 8.0
-WC tested up to: 10.6
+WC tested up to: 10.7
 */
 
-global $espb_version; $espb_version='5.0.26';
+global $espb_version; $espb_version='5.0.27';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1915,7 +1915,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           }
         }
 
-        if($dir=='outbound' && $new_status!='InTransit') {
+        if($dir=='outbound' && ($new_status!='InTransit' || empty($status))) {
           if(stripos($new_status,',')!==false) {$delivery_date=substr($new_status,-10); $new_status=str_replace(", $delivery_date","",$new_status);} else $delivery_date=$current_date;
           if(!empty($new_status) && $delivery_date==$current_date && stripos('OutForDelivery,DeliveryAttempt,Delivered,Exception,returnToSender,ReadyForPickup',$new_status)!==false) { // Delivery event today
             if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
