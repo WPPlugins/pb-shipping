@@ -5,7 +5,7 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.27
+Version: 5.0.28
 Copyright: (c) 2020-2026 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -13,7 +13,7 @@ WC requires at least: 8.0
 WC tested up to: 10.7
 */
 
-global $espb_version; $espb_version='5.0.27';
+global $espb_version; $espb_version='5.0.28';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1262,11 +1262,13 @@ function espb_track_status($order_id,$carrier,$tracking_number,$cache_key='',$te
       $label_meta=get_post_meta($order_id,"_pb_label_meta_$tracking_number",true);
       if(!empty($deliveryDate)) $status.=", $deliveryDate";
       elseif(!empty($estimatedDeliveryDate)) {
-        update_post_meta($order_id,"delivery_est",$estimatedDeliveryDate);
         $dt_format=get_option('wse_dt_format');
         if(empty($dt_format)) $dt_format="D, M j";
         $format_date=date_i18n($dt_format,strtotime($estimatedDeliveryDate));
-        update_post_meta($order_id,"delivery_est_days",$format_date);
+        if(stripos($label_meta[0],'/outbound/')!==false || substr(get_post_meta($order_id,'_last_shipped',true),0,10)!=current_time('Y-m-d')) {
+          update_post_meta($order_id,"delivery_est",$estimatedDeliveryDate);
+          update_post_meta($order_id,"delivery_est_days",$format_date);
+        }
       }
       if(!empty($estimatedDeliveryDate)) if(get_post_status($order_id)=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
       $label_meta['st']=$status;
@@ -1832,7 +1834,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
     $max_id_condition
     $grp_condition
 
-    UNION
+    UNION ALL
     SELECT o.ID order_id
     ,o.post_type channel
     ,o.post_status
