@@ -5,15 +5,15 @@ Plugin URI: https://richardlerma.com/plugins/
 Description: A streamlined shipping integration solution for WooCommerce and Pitney Bowes.
 Author: RLDD
 Author URI: https://richardlerma.com/contact/
-Version: 5.0.28
+Version: 5.0.29
 Copyright: (c) 2020-2026 rldd.net - All Rights Reserved
 License: GPLv3 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 WC requires at least: 8.0
-WC tested up to: 10.7
+WC tested up to: 11.4
 */
 
-global $espb_version; $espb_version='5.0.28';
+global $espb_version; $espb_version='5.0.29';
 if(!defined('ABSPATH')) exit;
 
 function espb_error() {file_put_contents(dirname(__file__).'/install_log.txt', ob_get_contents());}
@@ -1098,7 +1098,7 @@ function espb_complete_wc_order($order_id) {
     set_transient("completed_email_sent_$order_id",$current_time,86400);
     wp_update_post($post);
 
-    if(in_array('woocommerce/woocommerce.php',apply_filters('active_plugins',get_option('active_plugins')))) {
+    if(class_exists('WooCommerce')) {
       $email_options=get_option('woocommerce_customer_completed_order_settings');
       if($email_options['enabled']=='yes') {
         $emails=WC()->mailer()->get_emails();
@@ -1195,6 +1195,50 @@ function espb_track_url($carrier,$tracking) {
   return $default;
 }
 
+function espb_history_troubleshoot($label_history) {
+  if(espb_troubleshoot_mode()<1 || empty($label_history)) return '';
+
+  global $wpdb;
+  $response='';
+
+  $tracking_numbers=explode(',',$label_history);
+  foreach($tracking_numbers as $tracking_number) {
+    $tracking_number=trim($tracking_number);
+    if(empty($tracking_number)) continue;
+
+    $option=$wpdb->get_row($wpdb->prepare(
+      "SELECT option_name,option_value
+      FROM {$wpdb->options}
+      WHERE option_name LIKE %s
+      ORDER BY option_id DESC
+      LIMIT 1",
+      '_transient_pb_tracking%'.$wpdb->esc_like($tracking_number).'%'
+    ));
+
+    if(empty($option)) {
+      $response.="<div><b>TRACKING NUMBER</b> $tracking_number</div>";
+      $response.="<div><b>RESPONSE</b> No stored tracking response found.</div><br>";
+      continue;
+    }
+
+    $tracking_response=maybe_unserialize($option->option_value);
+
+    if(is_string($tracking_response)) {
+      $decoded=json_decode($tracking_response,true);
+      if(is_array($decoded)) $tracking_response=$decoded;
+    }
+
+    $response.="<div><b>TRACKING NUMBER</b> $tracking_number</div>";
+    $response.="<div><b>OPTION</b> {$option->option_name}</div>";
+    $response.=espb_parse_array($tracking_response).'<br>';
+  }
+
+  if(empty($response)) return;
+
+  return "<div class='err'>Troubleshooting Mode</div>
+  <div class='req' tabindex='1'>$response</div>";
+}
+
 function espb_label_history($order_id,$label_history) {
   $label_h=$label_i=$del_est='';
   $weight_unit=get_option('woocommerce_weight_unit');
@@ -1240,24 +1284,26 @@ function espb_label_history($order_id,$label_history) {
 
 function espb_track_status($order_id,$carrier,$tracking_number,$cache_key='',$test=0) {
   if(empty($carrier) || empty($tracking_number)) return;
+  if(espb_troubleshoot_mode()>0) return;
+
   $result=espb_call("tracking/$tracking_number?packageIdentifierType=TrackingNumber&carrier=$carrier",'',$cache_key,'prod');
-  $log=$error=$estimatedDeliveryDate='';
+  $error=$estimatedDeliveryDate='';
   //$error=espb_is_err($result,'');
+
   if(empty($error)) {
     $status=$deliveryDate='';
-    if(espb_troubleshoot_mode()>0) $log.="Track Meta: $tracking_number<br>";
     if($result) foreach($result as $key=>$value) {
-      if(espb_in_like($key,'status,deliveryDate,packageStatus,estimatedDeliveryDate,scanDetailsList')) {${$key}=$value; if(!is_array($value) && espb_troubleshoot_mode()>0) $log.=" $key: $value<br>";}
+      if(espb_in_like($key,'status,deliveryDate,packageStatus,estimatedDeliveryDate,scanDetailsList')) ${$key}=$value;
     }
+
     if($status=='Manifest' && !empty($scanDetailsList)) {
       foreach($scanDetailsList as $scanDetail) {
         foreach($scanDetail as $k=>$v) {
           if($k=='packageStatus' && $v=='Acceptance') $status='Acceptance';
-          if(espb_troubleshoot_mode()>0) $log.=" $k: $v<br>";
         }
       }
     }
-    if(!empty($log)) {echo $log; return;}
+
     if(!empty($status)) {
       $label_meta=get_post_meta($order_id,"_pb_label_meta_$tracking_number",true);
       if(!empty($deliveryDate)) $status.=", $deliveryDate";
@@ -1265,12 +1311,14 @@ function espb_track_status($order_id,$carrier,$tracking_number,$cache_key='',$te
         $dt_format=get_option('wse_dt_format');
         if(empty($dt_format)) $dt_format="D, M j";
         $format_date=date_i18n($dt_format,strtotime($estimatedDeliveryDate));
-        if(stripos($label_meta[0],'/outbound/')!==false || substr(get_post_meta($order_id,'_last_shipped',true),0,10)!=current_time('Y-m-d')) {
+        if(stripos($label_meta[0],'/outbound/')!==false) {
           update_post_meta($order_id,"delivery_est",$estimatedDeliveryDate);
           update_post_meta($order_id,"delivery_est_days",$format_date);
         }
       }
-      if(!empty($estimatedDeliveryDate)) if(get_post_status($order_id)=='wc-processing') espb_complete_wc_order($order_id); // Send WC completed email
+
+      if(!empty($estimatedDeliveryDate)) if(get_post_status($order_id)=='wc-processing') espb_complete_wc_order($order_id);
+
       $label_meta['st']=$status;
       if($test<1) update_post_meta($order_id,"_pb_label_meta_$tracking_number",$label_meta);
       return $status;
@@ -1542,7 +1590,7 @@ function espb_inc_css($color_scheme) { ?>
     body{background:var(--bg_clr);color:var(--txt_clr);font-family:sans-serif;padding:0 3em}
     #pb_ship,#pb_report{-webkit-transition:all 1s;transition:all 1s}
     select.multiple option{padding:1em}
-    .logo{max-width:12em;max-height:4em;margin-right:1em;height:auto;width:auto}
+    .logo{max-width:12em;max-height:5em;height:auto;width:auto}
     .pb_rpt{width:100%;border-spacing:0;font-size:13px;background:#fff;color:#555}
     .pb_rpt th{text-align:left;padding:1em}
     .pb_rpt td{padding:1em;border-top:1px solid #eee}
@@ -1559,7 +1607,7 @@ function espb_inc_css($color_scheme) { ?>
     .pb_rpt td a.pb_remove{background:transparent!important;border:none!important;color:#ddd!important}
     .pb_rpt td a.pb_remove:hover{color:#fff!important;background:red!important}
     .prd .meta,.itm .meta{font-size:.9em;padding:.5em 0 0 1em}
-    .module.slip .logo{display:block;margin:0 0 1em}
+    .module.slip .logo{display:block;margin:.5em}
     .module .title{float:left;margin:-1.05em -2.7em;background:var(--bg_mod_clr);padding:1em .25em;color:var(--txt_clr);border:1px solid #555;border-left:none;font-family:sans-serif;writing-mode:vertical-lr;-webkit-transform:rotate(-180deg)}
     .module.slip:not(.title){background:#fff;color:#000;font-size:.8em}
     .module:hover .title{background:linear-gradient(var(--bgd_hl_clr),#5e5ed1);color:#fff}
@@ -1577,7 +1625,7 @@ function espb_inc_css($color_scheme) { ?>
     .module .err{padding:1em;background:#fff;color:var(--txt_hl_clr);font-size:.9em}
     .module .req{max-height:1.2em;padding:.4em;font-size:.8em;overflow:hidden;outline:none;background:var(--bgd_hl_clr);color:#fff;white-space:pre;-webkit-transition:all 1s;transition:all 1s}
     .module .req:focus{max-height:49em;overflow:auto}
-    .module .req:before{content:'API Call Details:';display:block;font-weight:bold;font-size:1em;margin:0 0 1em .3em;cursor:pointer}
+    .module .req:before{content:'API Details:';display:block;font-weight:bold;font-size:1em;margin:0 0 1em .3em;cursor:pointer}
     .module iframe{width:-webkit-fill-available;height:22em;-webkit-transition:all .5s;transition:all .5s}
     .module iframe.hide{height:0;opacity:0}
     .module.history input[type=button]{margin:.5em 0 0!important}
@@ -1904,7 +1952,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
       if(!empty($new_status) && $new_status!=$status) {
 
-        if($dir=='outbound' && $channel=='shop_order' && (stripos($new_status,'InTransit')!==false || stripos($new_status,'Acceptance')!==false)) {
+        if($dir=='outbound' && $channel=='shop_order' && stripos('InTransit,Acceptance',$new_status)!==false) {
           if($order_status=='wc-completed' && $email_updates>0 && empty(get_transient("completed_email_sent_$order_id")) && (stripos('Manifest,Pending',$status)!==false || empty($status))) { // Send Tracking email for reships
             if($to==$email || stripos($email,'@')===false) continue;
             $to=$email;
@@ -1956,8 +2004,7 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
           }
         }
 
-        if($dir=='inbound' && (stripos($new_status,'InTransit')!==false || stripos($new_status,'Acceptance')!==false || stripos($new_status,'Delivered')!==false)) {
-          $delivery_date=trim((string)get_post_meta($order_id,"delivery_est_days",true));
+        if($dir=='inbound' && stripos('InTransit,Delivered',$new_status)!==false) {
           if(function_exists('espb_track_url')) $track_url=espb_track_url('',$tracking_num); else $track_url="https://parcelsapp.com/en/tracking/$tracking_num";
           $dsp_status=trim(preg_replace('/(?<!\ )[A-Z]/',' $0',$new_status)); // Parse into separate words
           $rtn_sent=get_transient("return_sent_$order_id");
@@ -1970,6 +2017,8 @@ function espb_fetch_delivery_status($rpt_id=0,$order_id=0) {
 
           if($admin_rtn_updates>0 && ($rtn_sent==$current_time || $rtn_del==$current_time)) {
             $subject=$msg;
+            if(stripos($new_status,',')!==false) $delivery_date=substr($new_status,-10); else $delivery_date=''; 
+            //$delivery_date=trim((string)get_post_meta($order_id,"delivery_est_days",true));
             if(!empty($delivery_date) && stripos($new_status,'Delivered')===false) $msg.=", estimated delivery: $delivery_date.";
             $body="Hi Shipper,<br><br>$msg<br><br>$carrier tracking number: <a href='$track_url' target='_blank'>$tracking_num</a><br><br>This is an automated notification related to order ID $order_id.";
             wp_mail($admin_email,$subject,$body,$headers); //$to,$subject,$body,$headers
